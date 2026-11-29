@@ -45,3 +45,11 @@ Nach dem gerenderten Vorschlag (`konzept/vorschlag-v1.png`):
 ## 7. Poly Haven, alles selbst modellieren, Drehbuch – So 29.11.2026
 
 > Ja, du kannst Polyhaven einschalten. Und also selber einschalten Sketchfab ich habe keinen Account davon, also ignorieren wir das mal, das brauchen wir nicht. Du modellierst bitte alles selber ich vertraue dir da mal, dass du da was Ordentliches modellierst und ordentliche Texturen auch machst. Und ja, du kannst dann auch mit dem Drehbuch weitermachen. Ich lasse da weitestgehend freie Hand, damit du da was Schönes draus bauen kannst.
+
+## 8. Freigabe zur Umsetzung – So 29.11.2026
+
+> Nö, du kannst loslegen. Zieh das voll durch.
+
+## 9. Abgerundete Kanten, schöne Texturen, Tarnfleck – So 29.11.2026
+
+> Ach, und noch was. Also das Ganze darf muss nicht so kantig sein, ne? Also darf auch schon irgendwie Phasen haben oder abgerundete Kanten haben, ja. Also das Ganze sollte nicht zu kantig werden, soll schon ein bisschen realistischer aussehen halt. Ein bisschen schön aussehen. Also da, wo es halt auch sinnvoll ist halt. und schöne Texturen bitte. Die Flagg, die braucht natürlich einen Tarnfleck, ne, als Textur.

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bescherung mit Bruchlandung</title>
+  <meta name="description" content="Ein Weihnachts-Diorama für den Ship-It-Adventure-Contest: animierter Kurzfilm und interaktive 3D-Version mit Schneeball-Flak.">
+  <meta property="og:title" content="Bescherung mit Bruchlandung">
+  <meta property="og:description" content="Weihnachts-Diorama: Ein grüner Muffel holt den Weihnachtsmann mit der Schneeball-Flak vom Himmel. Film und interaktive 3D-Version.">
+  <meta property="og:image" content="bilder/hero.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/stil.css">
+</head>
+<body>
+  <header class="hero" style="background-image:url('bilder/hero.jpg')">
+    <div class="inhalt">
+      <span class="schild">Ship It Adventure · Woche 1 · Diorama</span>
+      <h1>Bescherung mit Bruchlandung</h1>
+      <p class="unter">Ein Museums-Diorama erwacht zum Leben: Ein grüner Muffel holt den Weihnachtsmann mit der Schneeball-Flak vom Himmel. Statt Feuer stieben Schneeflocken, und die Bescherung kommt kopfüber durch den Kamin.</p>
+      <div class="knoepfe">
+        <a class="knopf haupt" href="#film">▶ Film ansehen</a>
+        <a class="knopf" href="diorama.html">🎯 Diorama erkunden &amp; Flak übernehmen</a>
+      </div>
+    </div>
+  </header>
+
+  <section id="film"><div class="wrap">
+    <div class="kicker">Der Film · 62 Sekunden</div>
+    <h2>Ein Schaukasten, eine ganze Geschichte</h2>
+    <div class="video-rahmen">
+      <video controls preload="metadata" poster="bilder/hero.jpg" playsinline>
+        <source src="video/bescherung-mit-bruchlandung.mp4" type="video/mp4">
+      </video>
+    </div>
+    <p class="leise">Ton an! Alle Geräusche sind per Code synthetisiert, vom Winterwind bis zum Plopp der Flak.</p>
+  </div></section>
+
+  <section id="geschichte"><div class="wrap">
+    <div class="kicker">Die Geschichte</div>
+    <h2>14 Einstellungen, ein Diorama</h2>
+    <div class="raster" id="szenen"></div>
+  </div></section>
+
+  <section id="entstehung"><div class="wrap">
+    <div class="kicker">So ist es entstanden</div>
+    <h2>Alles selbst gebaut, Zeile für Zeile</h2>
+    <div class="zwei">
+      <div>
+        <p>Das komplette Diorama entstand in einer einzigen Sitzung mit <strong>Claude Code</strong>. Die KI hat jedes Modell als Python-Code für <strong>Blender 5.2</strong> geschrieben: Häuser mit Fensterrahmen und Kränzen, Tannen aus einzelnen Astquirlen, die Flak im Tarnfleck, Gliederfiguren für Weihnachtsmann, Muffel, Elfen und Rentiere. Fertige 3D-Modelle aus dem Netz kamen nicht zum Einsatz.</p>
+        <p>Gerendert wurde der Film headless mit EEVEE auf einer GTX 1080. Die Texturen stammen von <a href="https://polyhaven.com">Poly Haven</a> (CC0), die Mondkarte von der NASA. Die Browser-Version läuft mit Three.js und nutzt exakt dieselben Modelle.</p>
+        <p>Der Ablauf: Konzept im Gespräch, gerenderter Vorschlag, Fragerunden, Drehbuch mit Animatic, dann Bau, Animation, Ton und Web.</p>
+      </div>
+      <div>
+        <div class="zahlen">
+          <div class="zahl"><b>526</b><span>Objekte in der Szene</span></div>
+          <div class="zahl"><b>1488</b><span>Frames bei 24 fps</span></div>
+          <div class="zahl"><b>14</b><span>Kameraeinstellungen</span></div>
+          <div class="zahl"><b>0</b><span>fremde 3D-Modelle</span></div>
+        </div>
+        <img class="voll" src="bilder/storyboard.jpg" alt="Storyboard aller 14 Einstellungen" loading="lazy">
+      </div>
+    </div>
+  </div></section>
+
+  <section id="mond"><div class="wrap">
+    <div class="kicker">Detailverliebt</div>
+    <h2>Der Mond der Abgabenacht</h2>
+    <div class="zwei">
+      <div>
+        <p>Der Mond steht genau so am Himmel wie in der Nacht der Abgabe über Deutschland. Um 23:59 Uhr am 2. Dezember ist er allerdings noch gar nicht aufgegangen. Deshalb zeigt das Diorama ihn so, wie er in derselben Nacht um 4 Uhr früh zu sehen ist.</p>
+        <p>Die Sichel wird im Shader für jede Kamera neu berechnet: aus Beleuchtungsgrad, Phasenwinkel und der Neigung des hellen Rands gegen den Zenit. Deshalb stimmt sie aus jeder Einstellung, im Film wie im Browser.</p>
+      </div>
+      <div class="tabelle"><table>
+        <tr><th>Zeitpunkt</th><td>03.12.2026, 04:00 MEZ</td></tr>
+        <tr><th>Standort</th><td>Mitte Deutschlands (51,16° N, 10,45° O)</td></tr>
+        <tr><th>Phase</th><td>abnehmend, einen Tag nach dem letzten Viertel</td></tr>
+        <tr><th>Beleuchtet</th><td>30,7 %</td></tr>
+        <tr><th>Richtung</th><td>Azimut 121° (Ostsüdost), Höhe 16,6°</td></tr>
+        <tr><th>Heller Rand</th><td>144° gegen den Uhrzeigersinn ab Zenit, also unten links</td></tr>
+        <tr><th>Berechnet mit</th><td>PyEphem</td></tr>
+      </table></div>
+    </div>
+  </div></section>
+
+  <section id="eastereggs"><div class="wrap">
+    <div class="kicker">Für Neugierige</div>
+    <h2>Fünf Easter Eggs</h2>
+    <p>Drei verstecken sich im Film und im Modell, zwei nur in der Browser-Version. Hier gibt es Hinweise, die Auflösung steckt hinter dem Pfeil.</p>
+    <details><summary>Hinweis 1: Etwas Schiffiges ist eingefroren</summary><p>Im zugefrorenen Teich steckt ein Papierschiffchen neben einer rot-weißen Boje, eine Anspielung auf die Grafik des Contests. Das Motiv hängt außerdem als Bild in der Stube.</p></details>
+    <details><summary>Hinweis 2: Jemand hat sich einen Termin markiert</summary><p>Der Wandkalender in der Stube zeigt den Dezember 2026, der 2. ist rot eingekreist: „Abgabe!“</p></details>
+    <details><summary>Hinweis 3: Wer zählt eigentlich mit?</summary><p>Die gelbe Elfen-Pannenhilfe trägt das Kennzeichen LOTSE 1, nach dem Bot, der im Contest mitzählt.</p></details>
+    <details><summary>Hinweis 4: Ziel höher als nur auf den Schlitten</summary><p>Wer in der Browser-Version den Mond trifft, zerschießt die Mondphase. Für drei Sekunden scheint Vollmond, dann ist die berechnete Sichel zurück.</p></details>
+    <details><summary>Hinweis 5: Ein Klassiker unter den Geheimcodes</summary><p>↑ ↑ ↓ ↓ ← → ← → B A, und die Flak verschießt Geschenke statt Schneebälle.</p></details>
+  </div></section>
+
+  <section id="ki"><div class="wrap">
+    <div class="kicker">KI-Nachweis</div>
+    <h2>Mit wem und wie?</h2>
+    <p>Entwickelt mit <strong>Claude Code</strong> (Modell Claude Opus 5.5) in VS Code, gesteuert per Spracheingabe. Alle Prompts stehen im Wortlaut im Repository unter <a href="https://github.com/zappelmann-sketch/bescherung-mit-bruchlandung/blob/main/abgabe/01-diorama/prompts.md">abgabe/01-diorama/prompts.md</a>.</p>
+    <p>Werkzeuge: Claude Code · Blender 5.2 (Python, headless und per MCP) · EEVEE und Cycles · Poly-Haven-Texturen · NASA-Mondkarte · PyEphem · ffmpeg · Three.js · GitHub Pages.</p>
+  </div></section>
+
+  <section id="kosten"><div class="wrap">
+    <div class="kicker">Transparenz</div>
+    <h2>Was hat das gekostet?</h2>
+    <p>Das Projekt lief komplett in einer Claude-Code-Sitzung. Die Tabelle zählt alle dabei verbrauchten Tokens und rechnet sie zu API-Listenpreisen um, im Vergleich zum Abo, über das tatsächlich gearbeitet wurde.</p>
+    <div class="tabelle" id="kostentabelle"><p class="leise">Wird geladen …</p></div>
+    <p class="leise" id="kostenhinweis"></p>
+  </div></section>
+
+  <section id="lizenzen"><div class="wrap">
+    <div class="kicker">Danke</div>
+    <h2>Quellen und Lizenzen</h2>
+    <ul>
+      <li>Texturen: <a href="https://polyhaven.com">Poly Haven</a>, CC0 (Schnee, Holz, Schiefer, Ziegel, Stein, Rinde, Samt, Jute, Leder, Walnuss-Furnier und mehr)</li>
+      <li>Mondkarte: NASA Scientific Visualization Studio, <a href="https://svs.gsfc.nasa.gov/4720">CGI Moon Kit</a>, gemeinfrei</li>
+      <li>3D im Browser: <a href="https://threejs.org">Three.js</a>, MIT-Lizenz</li>
+      <li>Alle Modelle, Animationen, der Tarnfleck, der Himmel und sämtliche Geräusche: selbst erzeugt per Code</li>
+      <li>Muffel und Elfen-Pannenhilfe sind eigene Figuren. Ähnlichkeiten mit grünen Weihnachtsmuffeln und gelben Engeln sind rein zufällig und herzlich gemeint.</li>
+    </ul>
+  </div></section>
+
+  <footer><div class="wrap">
+    Bescherung mit Bruchlandung · Ship It Adventure, Advent 2026 · <a href="https://github.com/zappelmann-sketch/bescherung-mit-bruchlandung">Quellcode auf GitHub</a>
+  </div></footer>
+
+  <script>
+    const SZENEN = [
+      ['01', 'Vitrine', 'Ein stiller Ausstellungsraum. Die Kamera fährt über die Sockelkante ins Diorama.'],
+      ['02', 'Über den Dächern', 'Das Gespann zieht vor Polarlicht und Mond über das verschneite Dorf.'],
+      ['03', 'Der Muffel', 'Der grüne Muffel kurbelt seine Schneeball-Flak herum und grinst.'],
+      ['03b', 'Durchs Ringvisier', 'Das Gespann wandert ins Fadenkreuz.'],
+      ['04', 'Schuss', 'Plopp-Plopp: Zwei Schneebälle steigen auf, die Kamera fliegt mit.'],
+      ['05', 'Treffer', 'Schneeflocken statt Feuer. Der Schlitten trudelt.'],
+      ['06', 'Absturz', 'Bruchlandung auf dem Stubendach, der Weihnachtsmann fliegt kopfüber in den Schornstein.'],
+      ['07', 'Kaminschacht', 'Im aufgeschnittenen Kamin rumpelt er nach unten und plumpst in die Stube.'],
+      ['08', 'Bescherung', 'Ruß abklopfen, Geschenke unter den Baum. Der Kalender kennt den Abgabetermin.'],
+      ['09', 'Zurück', 'Hinein in den Kamin, die Stiefel verschwinden nach oben.'],
+      ['10', 'Pannenhilfe', 'Die gelbe Elfen-Pannenhilfe LOTSE 1 rückt an, die Elfen hämmern den Schlitten flott.'],
+      ['11', 'Abflug', 'Das Gespann hebt am Mond vorbei ab.'],
+      ['11b', 'Karma', 'Ein Schneebrett findet den Muffel.'],
+      ['12', 'Vitrine', 'Alles steht wieder still. Jetzt bist du dran: Flak im Browser.'],
+    ];
+    document.getElementById('szenen').innerHTML = SZENEN.map(([nr, t, d], i) =>
+      `<div class="karte"><img src="bilder/szenen/sb_${String(i + 1).padStart(2, '0')}.jpg" alt="${t}" loading="lazy">
+       <div class="txt"><div class="nr">SZENE ${nr}</div><strong>${t}</strong><br>${d}</div></div>`).join('');
+
+    fetch('kosten.json').then((r) => r.json()).then((k) => {
+      const f = (n) => n.toLocaleString('de-DE');
+      const e = (n) => n.toLocaleString('de-DE', { style: 'currency', currency: 'USD' });
+      const zeilen = k.posten.map((p) => `<tr><td>${p.name}</td><td class="zahl-r">${f(p.tokens)}</td><td class="zahl-r">${p.preis}</td><td class="zahl-r">${e(p.kosten)}</td></tr>`).join('');
+      document.getElementById('kostentabelle').innerHTML =
+        `<table><tr><th>Posten</th><th class="zahl-r">Tokens</th><th class="zahl-r">Listenpreis</th><th class="zahl-r">API-Kosten</th></tr>${zeilen}
+         <tr><th>Summe</th><th class="zahl-r">${f(k.summe_tokens)}</th><th></th><th class="zahl-r">${e(k.summe_kosten)}</th></tr></table>`;
+      document.getElementById('kostenhinweis').textContent = k.hinweis;
+    }).catch(() => { document.getElementById('kostentabelle').innerHTML = '<p class="leise">Die Kostenaufstellung folgt zur Abgabe.</p>'; });
+  </script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+# -*- coding: utf-8 -*-
+"""Exportiert das Diorama als browsertaugliches GLB für die Three.js-Version (docs/modelle/diorama.glb).
+
+Aufruf:
+  "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b produktion/diorama.blend --python-exit-code 1 -P produktion/export_web.py
+"""
+import bpy, os, math
+import numpy as np
+from mathutils import Matrix
+
+ROOT = os.path.dirname(os.path.dirname(bpy.data.filepath))
+WEB = os.path.join(ROOT, "docs")
+TEXOUT = os.path.join(WEB, "textur")
+os.makedirs(os.path.join(WEB, "modelle"), exist_ok=True)
+os.makedirs(TEXOUT, exist_ok=True)
+sc = bpy.context.scene
+sc.frame_set(1)
+
+
+def periodic_blobs(size, sigma, seed):
+    rs = np.random.RandomState(seed)
+    n = rs.standard_normal((size, size))
+    F = np.fft.fft2(n)
+    fy = np.fft.fftfreq(size)[:, None]
+    fx = np.fft.fftfreq(size)[None, :]
+    F *= np.exp(-(fx ** 2 + fy ** 2) * (2 * math.pi * sigma) ** 2 / 2)
+    f = np.real(np.fft.ifft2(F))
+    return (f - f.mean()) / (f.std() + 1e-9)
+
+
+def save_rgb(name, arr, path, fmt="PNG"):
+    h, w, _ = arr.shape
+    im = bpy.data.images.new(name, w, h, alpha=False)
+    rgba = np.concatenate([arr, np.ones((h, w, 1))], axis=2).astype(np.float32)
+    im.pixels.foreach_set(rgba.ravel())
+    im.filepath_raw = path
+    im.file_format = fmt
+    im.save()
+    return im
+
+
+def srgb(x):
+    x = np.clip(x, 0, 1)
+    return np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.power(x, 1 / 2.4) - 0.055)
+
+
+# ---------------- Tarnfleck-Textur (nahtlos)
+S = 1024
+base = np.ones((S, S, 3)) * np.array([0.19, 0.21, 0.11])
+for col, sig, thr, seed in (((0.06, 0.10, 0.05), 22, 0.45, 1), ((0.13, 0.085, 0.045), 18, 0.7, 2)):
+    m = periodic_blobs(S, sig, seed) > thr
+    base[m] = col
+dots = (periodic_blobs(S, 4, 3) > 1.3) & (periodic_blobs(S, 30, 4) > 0.0)
+base[dots] = (0.025, 0.028, 0.02)
+camo_img = save_rgb("web_tarnfleck", srgb(base), os.path.join(TEXOUT, "tarnfleck.png"))
+
+# ---------------- Himmel als JPG (für Kulisse und Rundum-Himmel im Browser)
+sky = bpy.data.images.get("Himmel")
+if sky:
+    w, h = sky.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    sky.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)[:, :, :3]
+    small = px[::2, ::2]
+    save_rgb("web_himmel", srgb(small * 1.0), os.path.join(TEXOUT, "himmel.jpg"), fmt="JPEG")
+
+# ---------------- Aufräumen: Effekte, Kameras, Lichter, Hilfsobjekte
+for cname in ("Effekte", "Partikelformen", "Kameras"):
+    c = bpy.data.collections.get(cname)
+    if c:
+        for o in list(c.all_objects):
+            bpy.data.objects.remove(o, do_unlink=True)
+for o in list(bpy.data.objects):
+    if o.type in ("LIGHT", "CAMERA") or o.name.startswith(("Karma_", "Testkamera")):
+        bpy.data.objects.remove(o, do_unlink=True)
+
+# Animierte Teile im Zustand von Frame 1 einfrieren und sinnvoll verschachteln
+def reparent(ob, parent):
+    mw = ob.matrix_world.copy()
+    ob.animation_data_clear()
+    ob.parent = parent
+    ob.matrix_parent_inverse = Matrix.Identity(4)
+    ob.matrix_world = mw
+
+
+gespann = bpy.data.objects.get("Gespann_Root")
+schlitten = bpy.data.objects.get("Schlitten")
+tow = bpy.data.objects.get("Pannenhilfe")
+for name, par in (("Weihnachtsmann", gespann), ("Geschenkesack", schlitten), ("Sack_Pakete", schlitten),
+                  ("Elf_Hammer", tow), ("Elf_Schlüssel", tow)):
+    ob = bpy.data.objects.get(name)
+    if ob and par:
+        reparent(ob, par)
+for ob in bpy.data.objects:
+    if ob.animation_data:
+        mb = ob.matrix_basis.copy()
+        ob.animation_data_clear()
+        ob.matrix_basis = mb
+for nt in [m.node_tree for m in bpy.data.materials if m.node_tree] + [w.node_tree for w in bpy.data.worlds if w.node_tree]:
+    if nt.animation_data:
+        nt.animation_data_clear()
+for ob in bpy.data.objects:
+    ob.hide_render = False
+    ob.hide_viewport = False
+for o in list(bpy.data.objects):
+    if o.name.startswith("Himmelskulisse"):
+        pass
+
+# Wald-Instanzen unter ein Empty hängen (EXT_mesh_gpu_instancing)
+wald_root = bpy.data.objects.new("Wald_Instanzen", None)
+sc.collection.objects.link(wald_root)
+for o in list(bpy.data.objects):
+    if o.name.startswith("Tanne_") and o.type == "MESH" and o.parent is None and not o.name.startswith("Tanne_Proto"):
+        mw = o.matrix_world.copy()
+        o.parent = wald_root
+        o.matrix_world = mw
+
+# ---------------- Materialien in einfache PBR-Materialien umbauen
+def find(nt, t):
+    return [n for n in nt.nodes if n.type == t]
+
+
+def upstream_image(sock, depth=0):
+    if not sock.is_linked or depth > 6:
+        return None, None
+    n = sock.links[0].from_node
+    if n.type == "TEX_IMAGE":
+        return n.image, None
+    if n.type == "MIX" and getattr(n, "blend_type", "") == "MULTIPLY":
+        img, _ = upstream_image(n.inputs["A"], depth + 1)
+        fac = tuple(n.inputs["B"].default_value)[:3]
+        return img, fac
+    if n.type in ("NORMAL_MAP", "MATH", "BUMP"):
+        for i in n.inputs:
+            if i.is_linked:
+                r = upstream_image(i, depth + 1)
+                if r[0]:
+                    return r
+    return None, None
+
+
+def mapping_scale(nt):
+    m = find(nt, "MAPPING")
+    return m[0].inputs["Scale"].default_value[0] if m else 1.0
+
+
+def shrink(img, maxs=1024):
+    if img is None:
+        return None
+    w, h = img.size
+    if max(w, h) <= maxs:
+        return img
+    key = "web_" + img.name
+    if key in bpy.data.images:
+        return bpy.data.images[key]
+    cp = img.copy()
+    cp.name = key
+    cp.scale(maxs, int(maxs * h / w))
+    ext = "jpg"
+    cp.filepath_raw = os.path.join(TEXOUT, "_tmp", key.replace(" ", "_") + "." + ext)
+    os.makedirs(os.path.dirname(cp.filepath_raw), exist_ok=True)
+    cp.file_format = "JPEG"
+    cp.save()
+    return cp
+
+
+CONST_ONLY = ("Samt", "Teppich", "Strick", "Elfenstoff", "Fell", "Bart", "Rentierfell", "Schnee", "Schneewolke", "Geweih",
+              "Tannennadeln", "Keks")
+for m in list(bpy.data.materials):
+    if not m.node_tree or m.users == 0:
+        continue
+    nt = m.node_tree
+    ps = find(nt, "BSDF_PRINCIPLED")
+    info = dict(base=tuple(m.diffuse_color)[:3], rough=0.6, metal=0.0, emit=(0, 0, 0), es=0.0, alpha=1.0,
+                img=None, fac=None, rimg=None, nimg=None, nstr=1.0, scale=mapping_scale(nt))
+    if ps:
+        p = ps[0]
+        if not p.inputs["Base Color"].is_linked:
+            info["base"] = tuple(p.inputs["Base Color"].default_value)[:3]
+        info["img"], info["fac"] = upstream_image(p.inputs["Base Color"])
+        if p.inputs["Roughness"].is_linked:
+            info["rimg"], _ = upstream_image(p.inputs["Roughness"])
+        else:
+            info["rough"] = p.inputs["Roughness"].default_value
+        info["metal"] = p.inputs["Metallic"].default_value
+        nm = find(nt, "NORMAL_MAP")
+        if nm and nm[0].inputs["Color"].is_linked:
+            info["nimg"] = nm[0].inputs["Color"].links[0].from_node.image
+            info["nstr"] = nm[0].inputs["Strength"].default_value
+        ec = p.inputs.get("Emission Color")
+        if ec is not None and not ec.is_linked:
+            info["emit"] = tuple(ec.default_value)[:3]
+        info["es"] = p.inputs["Emission Strength"].default_value
+        info["alpha"] = p.inputs["Alpha"].default_value
+    special = None
+    if m.name == "Tarnfleck":
+        special = "camo"
+    elif m.name in ("Himmelskulisse",):
+        special = "sky"
+    elif m.name == "Mond":
+        special = "moon"
+    if any(m.name.startswith(k) for k in CONST_ONLY):
+        info["img"] = None
+        if m.name.startswith("Schnee"):
+            info["base"] = (0.86, 0.89, 0.95)
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    p = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(p.outputs[0], out.inputs[0])
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+
+    def tex(img, noncolor=False, scale=1.0):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = img
+        if noncolor:
+            img.colorspace_settings.name = "Non-Color"
+        if abs(scale - 1.0) > 1e-3:
+            mp = nt.nodes.new("ShaderNodeMapping")
+            mp.inputs["Scale"].default_value = (scale, scale, 1)
+            nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+            nt.links.new(mp.outputs[0], t.inputs["Vector"])
+        else:
+            nt.links.new(tc.outputs["UV"], t.inputs["Vector"])
+        return t
+    if special == "camo":
+        t = tex(camo_img, scale=1.0)
+        nt.links.new(t.outputs["Color"], p.inputs["Base Color"])
+        p.inputs["Roughness"].default_value = 0.6
+        p.inputs["Metallic"].default_value = 0.3
+        continue
+    if special == "sky":
+        img = bpy.data.images.get("web_himmel")
+        t = tex(img)
+        p.inputs["Base Color"].default_value = (0, 0, 0, 1)
+        nt.links.new(t.outputs["Color"], p.inputs["Emission Color"])
+        p.inputs["Emission Strength"].default_value = 1.0
+        continue
+    if special == "moon":
+        mondpfad = os.path.join(ROOT, "produktion", "texturen", "mond", "lroc_color_poles_1k.jpg")
+        img = bpy.data.images.load(mondpfad, check_existing=True)
+        t = tex(img)
+        nt.links.new(t.outputs["Color"], p.inputs["Base Color"])
+        nt.links.new(t.outputs["Color"], p.inputs["Emission Color"])
+        p.inputs["Emission Strength"].default_value = 1.0
+        continue
+    if info["img"] is not None:
+        img = shrink(info["img"])
+        t = tex(img, scale=info["scale"])
+        if info["fac"]:
+            mx = nt.nodes.new("ShaderNodeMix")
+            mx.data_type = "RGBA"
+            mx.blend_type = "MULTIPLY"
+            mx.inputs["Factor"].default_value = 1.0
+            nt.links.new(t.outputs["Color"], mx.inputs["A"])
+            mx.inputs["B"].default_value = (*[min(1.0, c) for c in info["fac"]], 1)
+            nt.links.new(mx.outputs["Result"], p.inputs["Base Color"])
+        else:
+            nt.links.new(t.outputs["Color"], p.inputs["Base Color"])
+    else:
+        p.inputs["Base Color"].default_value = (*[min(1.0, c) for c in info["base"]], 1)
+    if info["rimg"] is not None and info["img"] is not None:
+        t = tex(shrink(info["rimg"]), True, info["scale"])
+        nt.links.new(t.outputs["Color"], p.inputs["Roughness"])
+    else:
+        p.inputs["Roughness"].default_value = info["rough"]
+    if info["nimg"] is not None and info["img"] is not None:
+        t = tex(shrink(info["nimg"]), True, info["scale"])
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = info["nstr"]
+        nt.links.new(t.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], p.inputs["Normal"])
+    p.inputs["Metallic"].default_value = info["metal"]
+    if info["es"] > 0 and max(info["emit"]) > 0:
+        p.inputs["Emission Color"].default_value = (*info["emit"], 1)
+        p.inputs["Emission Strength"].default_value = min(info["es"], 8.0)
+    if info["alpha"] < 1:
+        p.inputs["Alpha"].default_value = info["alpha"]
+
+# ---------------- Schwere Metaball-Meshes ausdünnen
+for o in bpy.data.objects:
+    if o.type == "MESH" and len(o.data.polygons) > 6000 and not o.name.startswith(("Gelände", "Tanne", "Wald")):
+        d = o.modifiers.new("Web_Dezimieren", "DECIMATE")
+        d.ratio = max(0.15, 6000 / len(o.data.polygons))
+for o in bpy.data.objects:
+    for mdf in o.modifiers:
+        if mdf.type == "BEVEL":
+            mdf.segments = 1
+
+out = os.path.join(WEB, "modelle", "diorama.glb")
+bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_apply=True, export_animations=False,
+                          export_lights=False, export_cameras=False, export_draco_mesh_compression_enable=True,
+                          export_draco_mesh_compression_level=6, export_gpu_instances=True, export_image_format="JPEG",
+                          export_jpeg_quality=82, export_yup=True, use_visible=False)
+print("GLB:", out, round(os.path.getsize(out) / 1e6, 1), "MB")

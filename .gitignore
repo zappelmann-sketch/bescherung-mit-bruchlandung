@@ -6,3 +6,8 @@ __pycache__/
 konzept/tex/*.exr
 # Lokale Claude-Einstellungen
 .claude/settings.local.json
+# Bildsequenzen und Zwischenstände
+produktion/frames_*/
+produktion/test/
+docs/textur/_tmp/
+*.blend1

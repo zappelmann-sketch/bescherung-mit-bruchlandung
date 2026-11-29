@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Diorama erkunden · Bescherung mit Bruchlandung</title>
+  <meta name="description" content="Interaktives Weihnachts-Diorama: Übernimm die Schneeball-Flak und bring das Gespann zur Bruchlandung.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/stil.css">
+  <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
+</head>
+<body class="app" data-modus="vitrine">
+  <canvas id="szene"></canvas>
+
+  <div id="laden"><div class="box">
+    <h1>Bescherung mit Bruchlandung</h1>
+    <div class="balken"><div id="ladebalken"></div></div>
+    <div id="ladetext">Diorama wird aufgebaut …</div>
+  </div></div>
+
+  <div class="hud oben">
+    <div class="titel-klein">Bescherung mit Bruchlandung<small>Ship It Adventure · Woche 1</small></div>
+    <span id="treffer"></span>
+    <div class="tipp">Fünf Easter Eggs sind versteckt. Zwei davon findest du nur hier im Browser.</div>
+  </div>
+  <div id="meldung"></div>
+  <div class="hud unten">
+    <a class="knopf" href="index.html">← Projektseite</a>
+    <button class="knopf haupt" id="btn-flak">🎯 Flak übernehmen</button>
+    <button class="knopf" id="btn-vitrine">🏛️ Zur Vitrine</button>
+    <button class="knopf" id="btn-feuer">Feuer</button>
+    <button class="knopf" id="btn-ton">🔊 Ton</button>
+  </div>
+  <script type="module" src="js/diorama.js"></script>
+</body>
+</html>
