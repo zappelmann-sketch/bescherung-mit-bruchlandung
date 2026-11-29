@@ -81,8 +81,10 @@ Alles ist reproduzierbar per Skript. `B` steht für `"C:/Program Files/Blender F
 | Storyboard | `B -b produktion/diorama.blend -P konzept/storyboard_render.py -- --outdir produktion/storyboard` |
 | Film rendern | `B -b produktion/diorama.blend -P produktion/render_film.py -- --out produktion/frames_final --res 100 --samples 64` (EEVEE, ca. 8 s pro Frame auf der GTX 1080) |
 | Geräusche | `BPY -I produktion/ton/sounddesign.py` → `produktion/ton/geraeusche.wav` (alles synthetisiert) |
+| Film + Ton | `ffmpeg -framerate 24 -i produktion/frames_final/f_%04d.png -i produktion/ton/geraeusche.wav -map 0:v -map 1:a -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -t 62 -movflags +faststart abgabe/01-diorama/ergebnis/bescherung-mit-bruchlandung.mp4`; Web-Fassung daraus mit CRF 23 nach `docs/video/`, Discord-Fassung 720p zweipassig mit `-b:v 1080k` (unter 10 MB) |
 | Web-Export | `B -b produktion/diorama.blend -P produktion/export_web.py` → `docs/modelle/diorama.glb`, `docs/textur/` |
 | Kosten | `python produktion/kosten.py [--abo-name ... --abo-preis ...]` → `docs/kosten.json`, `abgabe/01-diorama/kosten.md` |
+| Browsertest | `python produktion/webtest.py <ordner> "http://127.0.0.1:8765/diorama.html?test"` (Edge headless, `?test` gibt `window.__dio` frei) |
 | Chat-Protokoll | `python produktion/protokoll.py` → `docs/protokoll.html` |
 
 Aufbau von `produktion/lib/`:

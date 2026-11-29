@@ -23,6 +23,7 @@ def clean(t):
     t = re.sub(r"</?command-args>", "", t)
     t = re.sub(r"\[Image: source: [^\]]*\]", "[Bild: Fahrplan des Contests]", t)
     t = PATH_RE.sub(r"C:\\Users\\…", t)
+    t = re.sub(r"TFK-Killermatrix|TFK-KI~1", "…", t)
     t = MAIL_RE.sub("[E-Mail entfernt]", t)
     return t.strip()
 
@@ -46,7 +47,9 @@ for path in sorted(glob.glob(os.path.join(PROJ, "*.jsonl"))):
         if not isinstance(m, dict):
             continue
         c = m.get("content")
-        if typ == "user" and not o.get("isMeta") and not o.get("isSidechain"):
+        # Sitzungszusammenfassungen nach einer Kontext-Verdichtung sind kein Prompt des Users
+        if typ == "user" and not (o.get("isMeta") or o.get("isSidechain") or o.get("isCompactSummary")
+                                  or o.get("isVisibleInTranscriptOnly")):
             blocks = [{"type": "text", "text": c}] if isinstance(c, str) else (c or [])
             for b in blocks:
                 if b.get("type") == "text":
@@ -80,6 +83,7 @@ seite = f"""<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chat-Protokoll · Bescherung mit Bruchlandung</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
   <meta name="description" content="KI-Nachweis: das komplette Gespräch mit Claude Code, das zum Diorama geführt hat.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

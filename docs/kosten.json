@@ -1,37 +1,37 @@
 {
-  "stand": "29.11.2026 20:31",
+  "stand": "29.11.2026 22:10",
   "posten": [
     {
       "name": "Eingabe (ungecacht) · claude-opus-5-5",
-      "tokens": 354,
+      "tokens": 450,
       "preis": "4,00 $ je 1 Mio.",
       "kosten": 0.0
     },
     {
       "name": "Cache schreiben (1 Std.) · claude-opus-5-5",
-      "tokens": 656570,
+      "tokens": 812029,
       "preis": "8,00 $ je 1 Mio.",
-      "kosten": 5.25
+      "kosten": 6.5
     },
     {
       "name": "Cache lesen · claude-opus-5-5",
-      "tokens": 59693900,
+      "tokens": 70908351,
       "preis": "0,20 $ je 1 Mio.",
-      "kosten": 11.94
+      "kosten": 14.18
     },
     {
       "name": "Ausgabe (inkl. Denken) · claude-opus-5-5",
-      "tokens": 493926,
+      "tokens": 531858,
       "preis": "20,00 $ je 1 Mio.",
-      "kosten": 9.88
+      "kosten": 10.64
     }
   ],
-  "summe_tokens": 60844750,
-  "summe_kosten": 27.07,
-  "hinweis": "Stand 29.11.2026 20:31. 160 Modellantworten aus 1 Protokolldatei(en). Preise: Anthropic-API-Listenpreise für Claude Opus 5.5. 98,9 % der Eingabe kamen aus dem Prompt-Cache, der nur 5 % des normalen Eingabepreises kostet.",
+  "summe_tokens": 72252688,
+  "summe_kosten": 31.32,
+  "hinweis": "Stand 29.11.2026 22:10. 206 Modellantworten aus 1 Protokolldatei(en). Preise: Anthropic-API-Listenpreise für Claude Opus 5.5. 98,9 % der Eingabe kamen aus dem Prompt-Cache, der nur 5 % des normalen Eingabepreises kostet.",
   "zeitraum": [
     "2026-11-29T17:17:56.741Z",
-    "2026-11-29T19:31:27.670Z"
+    "2026-11-29T21:10:44.025Z"
   ],
   "abo": {
     "name": "",

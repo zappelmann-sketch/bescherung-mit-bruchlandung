@@ -542,3 +542,9 @@ function loop() {
 }
 updateHud();
 loop();
+
+// Test-Zugang für automatisierte Browsertests, nur mit ?test in der URL
+if (new URLSearchParams(location.search).has('test')) {
+  window.__dio = { N, team, balls, aim, fire, snowballMesh, scene, THREE, get mode() { return mode; }, get hits() { return hits; },
+    get giftMode() { return giftMode; }, get moonFull() { return moonUniforms.full.value; } };
+}

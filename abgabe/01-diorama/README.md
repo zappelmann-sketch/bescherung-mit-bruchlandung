@@ -8,13 +8,17 @@
 
 ## Checkliste für den Post
 
-- [ ] Ergebnis: Video der Animation in `ergebnis/`
-- [ ] Ergebnis: Link zur interaktiven Browser-Version (GitHub Pages, Repo zum Abgabetermin öffentlich schalten)
-- [ ] Ergebnis: ein bis zwei Standbilder in `ergebnis/`
-- [ ] KI-Nachweis: Screenshots der Claude-Code-Sitzung in `ki-nachweis/`
-- [ ] Optional: benutzte Tools und Vorgehen in `discord-post.md`
+- [x] Ergebnis: Film mit Ton in `ergebnis/` (`bescherung-mit-bruchlandung.mp4` in Full HD, 43 MB, und `bescherung-mit-bruchlandung-discord.mp4` in 720p, 9,1 MB für das Discord-Limit von 10 MB)
+- [ ] Ergebnis: Link zur interaktiven Browser-Version (GitHub Pages; dazu Repo öffentlich schalten und Pages aus `/docs` aktivieren)
+- [x] Ergebnis: Standbilder in `ergebnis/` (`standbild-1-vitrine.jpg`, `standbild-2-bescherung.jpg`, `standbild-3-abflug.jpg`, `alle-14-einstellungen.jpg`)
+- [ ] KI-Nachweis: Screenshot der Claude-Code-Sitzung in `ki-nachweis/` (macht der User selbst)
+- [x] KI-Nachweis als Link: Chat-Protokoll `docs/protokoll.html`, Prompts im Wortlaut in `prompts.md`
+- [x] Kostenaufstellung: `kosten.md` und Projektseite (Abo-Vergleich folgt, sobald Abo und Preis feststehen)
+- [x] Optional: benutzte Tools und Vorgehen in `discord-post.md`
 - [ ] Post im Discord abgeschickt
 
 ## Status
 
 - 29.11.: Konzept steht, gerenderter Vorschlag zur Abstimmung, Planung in Fragerunden
+- 29.11.: Szene gebaut (529 Objekte), Animation mit 14 Einstellungen, Geräusche synthetisiert
+- 29.11.: Finaler Film gerendert (1488 Frames, EEVEE, Full HD, 95 Minuten), Browser-Version getestet (Schuss, Treffer, Konami-Code, Mond-Easter-Egg), Projektseite fertig
