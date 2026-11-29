@@ -1,0 +1,72 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Projektstand
+
+Konzeptphase. Ein gerenderter Vorschlag (Blockout) liegt in `konzept/`, die Planung läuft in Fragerunden mit dem User. Vor dem eigentlichen Bauen holt sich der User erst einen Vorschlag zum Absegnen. Git und GitHub sind noch nicht angelegt.
+
+Der User diktiert per Spracheingabe, deshalb können Begriffe verhört sein: „3GS“ bedeutet Three.js, „Superpower Skills“ meint das Superpowers-Plugin (Brainstorming und Planungs-Skills). Dieses Plugin ist in dieser Umgebung nicht installiert.
+
+## Worum es geht
+
+Beitrag zum Discord-Community-Contest **„Ship It Adventure“** (Advent 2026). Regeln, Termine, Punkte und Pflichtteile der Abgabe stehen in [abgabe/README.md](abgabe/README.md). Der Original-Fahrplan liegt dort als Bild. Die wichtigsten Termine: Woche 1 endet am **Mi 02.12.2026 um 23:59**, Woche 4 endet schon am Dienstag.
+
+Pflicht in jedem Post: das Ergebnis (Bild, Video, Datei oder Link) **und** ein KI-Nachweis (Chat-Link oder Screenshot). Fehlt eins, zählt die Abgabe nicht.
+
+## Abgabe-Unterlagen (`abgabe/`)
+
+Jede Woche hat einen eigenen Ordner, zum Beispiel `abgabe/01-diorama/`:
+
+- `prompts.md`: **Jeden neuen Prompt des Users im Wortlaut anhängen.** Er dient als Beleg zum KI-Nachweis.
+- `ki-nachweis/`: Screenshots der Sitzung
+- `ergebnis/`: finale Bilder, Video und Link
+- `README.md`: Checkliste und Status
+
+**Kostenaufstellung zur Abgabe:** Verbrauchte Tokens dieses Projekts, nach API-Preisen gerechnet und dem Abo des Users gegenübergestellt. Das Ergebnis kommt auf die GitHub-Pages-Projektseite. Das Projekt läuft vollständig in einer einzigen Claude-Code-Sitzung. Quelle sind die Sitzungsprotokolle unter `~/.claude/projects/e--Projekt-Ship-it-Adventure/*.jsonl`, die Felder stehen in `message.usage`: `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`. Einträge per Message-ID deduplizieren, weil Streaming-Teile mehrfach protokolliert sein können. Subagent-Protokolle mitzählen. Die Preise vor der Rechnung über den Skill `claude-api` prüfen, nicht aus dem Gedächtnis nehmen. Kostenpflichtige Generatoren (z. B. Blender-MCP `generate_3d`) gesondert aufführen.
+
+## Woche 1: Diorama „Bescherung mit Bruchlandung“
+
+**Geschichte**, animiert:
+
+1. Ein Weihnachtsmann-Gespann fliegt über ein verschneites Dorf mit Wald.
+2. Ein grüner Muffel trifft es mit einer Schneeball-Flak, die ein Ringvisier mit Fadenkreuz hat.
+3. Statt Feuer stiebt eine Schneeflocken-Wolke nach hinten weg.
+4. Der Schlitten kracht auf ein Dach. Der Weihnachtsmann fällt kopfüber mit dem Sack durch den Schornstein in die geschmückte Stube und legt die Geschenke ab.
+5. Er klettert durch den Kamin wieder hinaus.
+6. Der Elfen-Pannendienst repariert den Schlitten.
+7. Danach wird es interaktiv: Der Betrachter bedient die Flak selbst. Das ist ein Nice-to-have.
+
+**Festgelegt:**
+
+- **Blender** für Modelle, Licht und Rendering. Look **realistisch, kein Comic-Stil**. „Low-Poly“ heißt hier sparsame, browsertaugliche Meshes mit realistischen PBR-Texturen, kein stilisierter Low-Poly-Look.
+- Assets möglichst aus freien Quellen (Poly Haven CC0, Sketchfab, Poly Pizza; Lizenz je Asset notieren) oder selbst gebaut. Die Meshes sollen sich später als glTF in einer **Three.js**-Browserversion wiederverwenden lassen.
+- **Nachtszene** mit Sternen, dezentem Polarlicht im Norden und Mond passend zur Abgabenacht (siehe unten).
+- Diorama-Darstellung wie im Vorschlag [konzept/vorschlag-v1.png](konzept/vorschlag-v1.png): Schaukasten ohne Glashaube, Holzsockel mit Messingschild, gebogene Himmelskulisse, Stubenhaus im Puppenhaus-Schnitt, damit die Kamin-Szene im selben Rahmen sichtbar ist.
+- Mond vergrößert, etwa viermal die echte Winkelgröße („Fotografen-Mond“). Phase, Sichellage und Richtung bleiben exakt.
+- **Eigene Figuren:** ein grüner, zotteliger Weihnachtsmuffel in eigener Gestalt, keine Nachbildung des Film-Grinchs, und eine gelbe „Elfen-Pannenhilfe“ ohne ADAC-Name und -Logo.
+- **Priorität:** zuerst die Blender-Animation (etwa 45 bis 60 s) als sichere Abgabe. Danach, wenn Zeit bleibt, der Flak-Spielmodus in Three.js.
+- Der User mag **Easter Eggs**. Im Vorschlag steckt bereits eins: ein Papierschiffchen mit Boje im zugefrorenen Teich, eine Anspielung auf die Contest-Grafik.
+- Abgabe über ein eigenes **GitHub-Repo**, bis zum Abgabetermin privat, dann öffentlich mit GitHub Pages. Achtung: Pages für private Repos geht nur mit einem kostenpflichtigen GitHub-Plan.
+
+**Mond zur Abgabenacht** (berechnet mit PyEphem, Standort Mitte Deutschlands 51.16 N / 10.45 E):
+
+- Um 02.12., 23:59 MEZ steht der Mond 18° unter dem Horizont. Er geht am 03.12. gegen 02:00 MEZ auf.
+- In der Szene gilt deshalb der 03.12., 04:00 MEZ: abnehmender Mond, 30,7 % beleuchtet, Azimut 121° (OSO), Höhe 16,6°.
+- Der helle Rand liegt 144° gegen den Uhrzeigersinn von „oben“ (Zenit), also **unten links**.
+- Letztes Viertel war am 01.12. um 06:09 UTC, Neumond ist am 09.12.
+- Die Höhe ist im Diorama künstlerisch angehoben, damit der Mond über der Baumgrenze steht. Phase, Sichellage und Himmelsrichtung stimmen.
+
+## Blender-Pipeline
+
+- Blender 5.2.3 LTS: `C:/Program Files/Blender Foundation/Blender 5.2/blender.exe`. Gerendert wird mit Cycles auf CUDA mit der GTX 1080; die Quadro K620 ist nur für die Anzeige.
+- Headless rendern, ohne MCP:
+  ```
+  "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python-exit-code 1 -P konzept/vorschlag_v1.py -- --root "E:/Projekt-Ship-it-Adventure" --out konzept/entwurf/test.png --samples 24 --res 40 --blend 0 --exposure 0.6
+  ```
+  Weitere Optionen: `--cam mond` für eine Teleaufnahme des Mondes zur Phasenkontrolle, `--blend 1` speichert `konzept/vorschlag_v1.blend`.
+- Blender-MCP: Das Addon auf der Platte ist veraltet und liegt im Ordner von Blender 3.4. Zum Aktualisieren `uvx mcp-for-blender install-addon` ausführen, dann in Blender 5.2 das Addon aktivieren und „Connect to MCP server“ wählen. Ohne laufendes Blender bleibt nur der Headless-Weg.
+- Erkenntnisse aus Blender 5.2:
+  - `Material.use_nodes` und `World.use_nodes` sind veraltet, funktionieren aber noch.
+  - Bei Solidify vertauschen sich Innen- und Außenmaterial unerwartet. Für Kulissen deshalb getrennte Meshes bauen.
+  - Der Mond bekommt eine eigene Sonnenlampe mit Light Linking. Als Receiver und als **Blocker** ist dafür nur der Mond eingetragen, sonst verschattet das Gelände die unter dem Horizont stehende Sonne. Alle anderen Lampen schließen den Mond per `link_state = "EXCLUDE"` aus.

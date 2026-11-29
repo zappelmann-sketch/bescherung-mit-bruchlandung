@@ -1,0 +1,8 @@
+# Blender
+*.blend1
+*.blend2
+__pycache__/
+# Groß und per Skript reproduzierbar
+konzept/tex/*.exr
+# Lokale Claude-Einstellungen
+.claude/settings.local.json
