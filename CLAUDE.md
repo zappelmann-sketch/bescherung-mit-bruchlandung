@@ -4,7 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Projektstand
 
-Konzeptphase. Ein gerenderter Vorschlag (Blockout) liegt in `konzept/`, die Planung läuft in Fragerunden mit dem User. Vor dem eigentlichen Bauen holt sich der User erst einen Vorschlag zum Absegnen. Git und GitHub sind noch nicht angelegt.
+Vorproduktion abgeschlossen. Als Nächstes folgt die Modellierung.
+
+- Vorschlag (Blockout): [konzept/vorschlag-v1.png](konzept/vorschlag-v1.png), vom User abgesegnet
+- **Drehbuch:** [konzept/drehbuch.md](konzept/drehbuch.md), maßgeblich für Szenenfolge, Timing, Assets und Zeitplan
+- Animatic: `konzept/animatic_v1.blend` mit 14 Kameras und Schnittmarken
+- Storyboard: [konzept/storyboard-v1.png](konzept/storyboard-v1.png)
+- **Alles wird selbst modelliert**, Sketchfab und andere Fremdmodelle sind ausgeschlossen. Texturen und HDRIs kommen nur von Poly Haven (CC0) oder entstehen prozedural.
+- Bei visuellen Schritten zuerst einen gerenderten Zwischenstand zeigen und in Fragerunden planen, dann bauen.
 
 Der User diktiert per Spracheingabe, deshalb können Begriffe verhört sein: „3GS“ bedeutet Three.js, „Superpower Skills“ meint das Superpowers-Plugin (Brainstorming und Planungs-Skills). Dieses Plugin ist in dieser Umgebung nicht installiert.
 
@@ -40,7 +47,7 @@ Jede Woche hat einen eigenen Ordner, zum Beispiel `abgabe/01-diorama/`:
 **Festgelegt:**
 
 - **Blender** für Modelle, Licht und Rendering. Look **realistisch, kein Comic-Stil**. „Low-Poly“ heißt hier sparsame, browsertaugliche Meshes mit realistischen PBR-Texturen, kein stilisierter Low-Poly-Look.
-- Assets möglichst aus freien Quellen (Poly Haven CC0, Sketchfab, Poly Pizza; Lizenz je Asset notieren) oder selbst gebaut. Die Meshes sollen sich später als glTF in einer **Three.js**-Browserversion wiederverwenden lassen.
+- Alle Modelle werden selbst gebaut. Texturen und HDRIs kommen nur von Poly Haven (CC0). Die Meshes sollen sich später als glTF in einer **Three.js**-Browserversion wiederverwenden lassen.
 - **Nachtszene** mit Sternen, dezentem Polarlicht im Norden und Mond passend zur Abgabenacht (siehe unten).
 - Diorama-Darstellung wie im Vorschlag [konzept/vorschlag-v1.png](konzept/vorschlag-v1.png): Schaukasten ohne Glashaube, Holzsockel mit Messingschild, gebogene Himmelskulisse, Stubenhaus im Puppenhaus-Schnitt, damit die Kamin-Szene im selben Rahmen sichtbar ist.
 - Mond vergrößert, etwa viermal die echte Winkelgröße („Fotografen-Mond“). Phase, Sichellage und Richtung bleiben exakt.
@@ -76,6 +83,7 @@ Jede Woche hat einen eigenen Ordner, zum Beispiel `abgabe/01-diorama/`:
   - `uvx` liegt unter `%LOCALAPPDATA%/Packages/PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0/LocalCache/local-packages/Python313/Scripts/uvx.exe` und steht nicht im PATH.
   - Zum Verbinden klickt der User in Blender in der Seitenleiste „MCP for Blender“ auf „Connect to MCP server“.
   - Große Builds weiterhin per Headless-Skript, damit sie reproduzierbar bleiben.
+  - Poly Haven ist über die Szenen-Eigenschaft `scene.blendermcp_use_polyhaven = True` eingeschaltet. Die Einstellung gilt pro Datei und muss in neuen .blend-Dateien erneut gesetzt werden. Sketchfab bleibt aus, der User hat keinen Account.
 - Erkenntnisse aus Blender 5.2:
   - `Material.use_nodes` und `World.use_nodes` sind veraltet, funktionieren aber noch.
   - Bei Solidify vertauschen sich Innen- und Außenmaterial unerwartet. Für Kulissen deshalb getrennte Meshes bauen.

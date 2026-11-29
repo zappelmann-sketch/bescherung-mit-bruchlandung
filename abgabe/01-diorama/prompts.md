@@ -41,3 +41,7 @@ Nach dem gerenderten Vorschlag (`konzept/vorschlag-v1.png`):
 - Ton: nur Geräusche
 - Blender: live über MCP
 - Repo-Name: bescherung-mit-bruchlandung
+
+## 7. Poly Haven, alles selbst modellieren, Drehbuch – So 29.11.2026
+
+> Ja, du kannst Polyhaven einschalten. Und also selber einschalten Sketchfab ich habe keinen Account davon, also ignorieren wir das mal, das brauchen wir nicht. Du modellierst bitte alles selber ich vertraue dir da mal, dass du da was Ordentliches modellierst und ordentliche Texturen auch machst. Und ja, du kannst dann auch mit dem Drehbuch weitermachen. Ich lasse da weitestgehend freie Hand, damit du da was Schönes draus bauen kannst.
