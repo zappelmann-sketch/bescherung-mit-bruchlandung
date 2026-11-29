@@ -70,6 +70,31 @@ Jede Woche hat einen eigenen Ordner, zum Beispiel `abgabe/01-diorama/`:
 - Letztes Viertel war am 01.12. um 06:09 UTC, Neumond ist am 09.12.
 - Die Höhe ist im Diorama künstlerisch angehoben, damit der Mond über der Baumgrenze steht. Phase, Sichellage und Himmelsrichtung stimmen.
 
+## Produktion (Woche 1)
+
+Alles ist reproduzierbar per Skript. `B` steht für `"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"`, `BPY` für `"C:/Program Files/Blender Foundation/Blender 5.2/5.2/python/bin/python.exe"` (Blenders Python mit numpy).
+
+| Schritt | Befehl |
+|---|---|
+| Szene bauen | `B -b --factory-startup --python-exit-code 1 -P produktion/build.py -- --root E:/Projekt-Ship-it-Adventure` → `produktion/diorama.blend` |
+| Testbild | wie oben plus `--render produktion/test/x.png --samples 48 --res 50 [--view x,y,z,zx,zy,zz,lens] [--nosave]` |
+| Storyboard | `B -b produktion/diorama.blend -P konzept/storyboard_render.py -- --outdir produktion/storyboard` |
+| Film rendern | `B -b produktion/diorama.blend -P produktion/render_film.py -- --out produktion/frames_final --res 100 --samples 64` (EEVEE, ca. 8 s pro Frame auf der GTX 1080) |
+| Geräusche | `BPY -I produktion/ton/sounddesign.py` → `produktion/ton/geraeusche.wav` (alles synthetisiert) |
+| Web-Export | `B -b produktion/diorama.blend -P produktion/export_web.py` → `docs/modelle/diorama.glb`, `docs/textur/` |
+| Kosten | `python produktion/kosten.py [--abo-name ... --abo-preis ...]` → `docs/kosten.json`, `abgabe/01-diorama/kosten.md` |
+| Chat-Protokoll | `python produktion/protokoll.py` → `docs/protokoll.html` |
+
+Aufbau von `produktion/lib/`:
+
+- `layout.py`: Positionen und Höhenfunktion `H(x, y)`. Muss zu den Kameras passen.
+- `werkzeug.py`: bmesh-Bausteine, Box-UVs, Fasen, PBR-Materialien, Metaballs, Gelenke, Text als Mesh.
+- `materialien.py`: alle Materialien, auch Tarnfleck, Fell, Schnee und den Mond-Shader.
+- Modelle: `welt.py`, `dorf.py`, `wald.py`, `stube.py`, `flak.py`, `pannenhilfe.py`, `gespann.py`, `figuren.py`.
+- `animation.py`: Timeline mit 1488 Frames, die Schnitte stehen in `CUTS`. Die Figuren werden pro Frame gebacken, dazu kommen Partikel und Kameras.
+
+Web: `docs/` wird als GitHub-Pages-Quelle genutzt, mit `index.html` (Projektseite), `diorama.html` + `js/diorama.js` (Three.js 0.170 über das CDN jsdelivr) und `protokoll.html`. Lokal testen mit `python -m http.server` im Ordner `docs/`. Ein headless Edge mit DevTools-Protokoll wartet nicht zuverlässig auf das Laden, `--virtual-time-budget` reicht dafür nicht.
+
 ## Blender-Pipeline
 
 - Blender 5.2.3 LTS: `C:/Program Files/Blender Foundation/Blender 5.2/blender.exe`. Gerendert wird mit Cycles auf CUDA mit der GTX 1080; die Quadro K620 ist nur für die Anzeige.
