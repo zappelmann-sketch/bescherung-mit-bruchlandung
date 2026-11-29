@@ -46,8 +46,14 @@ Jede Woche hat einen eigenen Ordner, zum Beispiel `abgabe/01-diorama/`:
 - Mond vergrößert, etwa viermal die echte Winkelgröße („Fotografen-Mond“). Phase, Sichellage und Richtung bleiben exakt.
 - **Eigene Figuren:** ein grüner, zotteliger Weihnachtsmuffel in eigener Gestalt, keine Nachbildung des Film-Grinchs, und eine gelbe „Elfen-Pannenhilfe“ ohne ADAC-Name und -Logo.
 - **Priorität:** zuerst die Blender-Animation (etwa 45 bis 60 s) als sichere Abgabe. Danach, wenn Zeit bleibt, der Flak-Spielmodus in Three.js.
-- Der User mag **Easter Eggs**. Im Vorschlag steckt bereits eins: ein Papierschiffchen mit Boje im zugefrorenen Teich, eine Anspielung auf die Contest-Grafik.
-- Abgabe über ein eigenes **GitHub-Repo**, bis zum Abgabetermin privat, dann öffentlich mit GitHub Pages. Achtung: Pages für private Repos geht nur mit einem kostenpflichtigen GitHub-Plan.
+- **Easter Eggs**, alle eingeplant:
+  1. Papierschiffchen mit rot-weißer Boje im zugefrorenen Teich, eine Anspielung auf die Contest-Grafik
+  2. Wandkalender in der Stube, der 02.12. ist rot eingekreist
+  3. Kennzeichen „LOTSE 1“ an der Elfen-Pannenhilfe, eine Anspielung auf den Zähl-Bot des Contests
+  4. Browser: Wer den Mond trifft, macht ihn kurz zum Vollmond, danach springt er auf die berechnete Sichel zurück
+  5. Browser: Der Konami-Code (↑↑↓↓←→←→BA) lässt die Flak Geschenkpakete statt Schneebälle verschießen
+- **Ton:** nur Geräusche (Schuss, Treffer, Aufprall, Kamin-Rumpeln, Winterwind) aus freien Quellen, keine Musik. Lizenz jedes Sounds notieren.
+- **Repo:** `zappelmann-sketch/bescherung-mit-bruchlandung` auf GitHub, privat bis zum Abgabetermin. Erst dann öffentlich schalten und GitHub Pages aktivieren, denn eine Pages-Seite wäre auch bei privatem Repo öffentlich erreichbar. `gh` ist angemeldet.
 
 **Mond zur Abgabenacht** (berechnet mit PyEphem, Standort Mitte Deutschlands 51.16 N / 10.45 E):
 
@@ -65,7 +71,11 @@ Jede Woche hat einen eigenen Ordner, zum Beispiel `abgabe/01-diorama/`:
   "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python-exit-code 1 -P konzept/vorschlag_v1.py -- --root "E:/Projekt-Ship-it-Adventure" --out konzept/entwurf/test.png --samples 24 --res 40 --blend 0 --exposure 0.6
   ```
   Weitere Optionen: `--cam mond` für eine Teleaufnahme des Mondes zur Phasenkontrolle, `--blend 1` speichert `konzept/vorschlag_v1.blend`.
-- Blender-MCP: Das Addon auf der Platte ist veraltet und liegt im Ordner von Blender 3.4. Zum Aktualisieren `uvx mcp-for-blender install-addon` ausführen, dann in Blender 5.2 das Addon aktivieren und „Connect to MCP server“ wählen. Ohne laufendes Blender bleibt nur der Headless-Weg.
+- **Blender-MCP, live:** Gearbeitet wird live, der User schaut im Viewport zu.
+  - Das Addon `blender_mcp` ist im Benutzerordner von Blender 5.2 installiert und dauerhaft aktiviert. Dafür lief `uvx mcp-for-blender install-addon --addons-dir "%APPDATA%/Blender Foundation/Blender/5.2/scripts/addons"`. Der Befehl bricht am Ende mit einem `UnicodeEncodeError` ab, die Installation ist trotzdem durch.
+  - `uvx` liegt unter `%LOCALAPPDATA%/Packages/PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0/LocalCache/local-packages/Python313/Scripts/uvx.exe` und steht nicht im PATH.
+  - Zum Verbinden klickt der User in Blender in der Seitenleiste „MCP for Blender“ auf „Connect to MCP server“.
+  - Große Builds weiterhin per Headless-Skript, damit sie reproduzierbar bleiben.
 - Erkenntnisse aus Blender 5.2:
   - `Material.use_nodes` und `World.use_nodes` sind veraltet, funktionieren aber noch.
   - Bei Solidify vertauschen sich Innen- und Außenmaterial unerwartet. Für Kulissen deshalb getrennte Meshes bauen.

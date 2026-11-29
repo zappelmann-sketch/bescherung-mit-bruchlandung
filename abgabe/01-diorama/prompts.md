@@ -34,3 +34,10 @@ Nach dem gerenderten Vorschlag (`konzept/vorschlag-v1.png`):
 - Mondgröße: vergrößert wie im Bild
 - Figuren: eigene Figuren statt Grinch-Nachbildung und ADAC-Logo
 - Priorität: Film zuerst, dann interaktiv
+
+## Fragerunde 2 – So 29.11.2026 (Antworten des Users)
+
+- Easter Eggs: alle vier zusätzlich zum Papierschiffchen (Wandkalender mit Abgabedatum, Kennzeichen „LOTSE 1“, Geheimcode Geschenke-Flak, Mond abschießen)
+- Ton: nur Geräusche
+- Blender: live über MCP
+- Repo-Name: bescherung-mit-bruchlandung
