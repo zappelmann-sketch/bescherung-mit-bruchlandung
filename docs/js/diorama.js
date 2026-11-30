@@ -578,7 +578,7 @@ function setMode(m) {
     aim.yaw = tur ? eu.setFromQuaternion(tur.quaternion, 'YXZ').y : 0;
     aim.pitch = THREE.MathUtils.clamp(eu.setFromQuaternion(cra.quaternion, 'YXZ').x || 25 * DEG, 5 * DEG, 80 * DEG);
     if (story) { st.phase = 'frei'; st.blend = null; st.s = story.loop.sA - 16; }
-    toast('Zielen: Maus bewegen · Feuer: Klick oder Leertaste · Zurück zur Vitrine: Esc oder rechte Maustaste');
+    toast('Zielen: Maus bewegen · Feuer: Klick oder Leertaste · Zurück zur Vitrine: Esc');
   } else {
     controls.enabled = true;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -591,7 +591,6 @@ document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement) { hadLock = true; return; }
   if (hadLock) { hadLock = false; if (mode === 'flak') setMode('vitrine'); }
 });
-canvas.addEventListener('contextmenu', (e) => { if (mode === 'flak') { e.preventDefault(); setMode('vitrine'); } });
 $('btn-flak').addEventListener('click', () => setMode('flak'));
 $('btn-vitrine').addEventListener('click', () => setMode('vitrine'));
 $('btn-feuer').addEventListener('click', (e) => { e.stopPropagation(); fire(); });

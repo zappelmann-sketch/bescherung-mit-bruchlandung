@@ -13,7 +13,7 @@
 - [x] Ergebnis: Standbilder in `ergebnis/` (`standbild-1-vitrine.jpg`, `standbild-2-bescherung.jpg`, `standbild-3-abflug.jpg`, `alle-14-einstellungen.jpg`)
 - [ ] KI-Nachweis: Screenshot der Claude-Code-Sitzung in `ki-nachweis/` (macht der User selbst)
 - [x] KI-Nachweis als Link: Chat-Protokoll `docs/protokoll.html`, Prompts im Wortlaut in `prompts.md`
-- [x] Kostenaufstellung: `kosten.md` und Projektseite (Abo-Vergleich folgt, sobald Abo und Preis feststehen)
+- [x] Kostenaufstellung: `kosten.md` und Projektseite (Vergleich mit Claude Max 5x)
 - [x] Optional: benutzte Tools und Vorgehen in `discord-post.md`
 - [ ] Post im Discord abgeschickt
 
@@ -22,3 +22,5 @@
 - 29.11.: Konzept steht, gerenderter Vorschlag zur Abstimmung, Planung in Fragerunden
 - 29.11.: Szene gebaut (529 Objekte), Animation mit 14 Einstellungen, Geräusche synthetisiert
 - 29.11.: Finaler Film gerendert (1488 Frames, EEVEE, Full HD, 95 Minuten), Browser-Version getestet (Schuss, Treffer, Konami-Code, Mond-Easter-Egg), Projektseite fertig
+- 30.11.: Erste Überarbeitung nach Kritik (Prompts 10 bis 17): Vitrine mit Glashaube und Ausstellungsraum, neue Tannen, Muffel mit Fell, Treffer-Kamera, Kamin, Karma-Schnee, Film neu gerendert
+- 30.11.: Zweite Überarbeitung (Prompt 18): Die Browser-Vitrine spielt die ganze Geschichte ab, gemeinsame Flugschleife vor der Kulisse, sechs Rentiere, kräftigere Figuren, bewegtes Polarlicht, Steuerungshilfe und Ausstieg aus dem Flak-Modus, Film erneut gerendert

@@ -89,6 +89,62 @@ nadel_img.filepath_raw = os.path.join(TEXOUT, "nadeln.png")
 nadel_img.file_format = "PNG"
 nadel_img.save()
 
+# ---------------- Fell: Haar-Partikel lassen sich nicht exportieren, deshalb wird jede Strähne zu einem schmalen Blatt
+import bmesh, random
+dg = bpy.context.evaluated_depsgraph_get()
+FELL = []
+for o in list(bpy.data.objects):
+    hair = [m for m in o.modifiers if m.type == "PARTICLE_SYSTEM" and m.particle_system.settings.type == "HAIR"]
+    if not hair or o.type != "MESH":
+        continue
+    oe = o.evaluated_get(dg)
+    rnd = random.Random(hash(o.name) & 0xFFFF)
+    bm = bmesh.new()
+    n_hair = 0
+    for md in hair:
+        pse = oe.particle_systems[md.particle_system.name]
+        mde = oe.modifiers[md.name]
+        stg = md.particle_system.settings
+        # Am Kopf kürzer und feiner, sonst verschwindet das Gesicht unter den breiten Blättern
+        kopf = o.name.endswith(("_Kopf", "_Bart"))
+        w0 = 0.011 if kopf else 0.017
+        kurz = 0.42 if o.name.endswith("_Kopf") else (0.7 if kopf else 1.0)
+        for part in pse.particles:
+            keys = [hk.co_object(oe, mde, part) for hk in part.hair_keys]
+            if len(keys) < 2 or (keys[-1] - keys[0]).length < 1e-4:
+                continue
+            for dup in range(2 if kopf else 3):
+                d = (keys[-1] - keys[0]).normalized()
+                side = d.cross(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))))
+                if side.length < 1e-3:
+                    continue
+                side.normalize()
+                jit = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * (stg.hair_length * 0.3 * kurz if dup else 0.0)
+                spread = side * (w0 * rnd.uniform(-1.5, 1.5)) if dup else Vector((0, 0, 0))
+                lng = rnd.uniform(0.8, 1.25) * kurz
+                prev = None
+                for k, kc in enumerate(keys):
+                    f = k / (len(keys) - 1)
+                    c = keys[0] + (kc - keys[0]) * lng + (jit * f) + spread * f
+                    w = w0 * (1.0 - 0.85 * f) * 0.5
+                    cur = (bm.verts.new(c - side * w), bm.verts.new(c + side * w))
+                    if prev:
+                        bm.faces.new((prev[0], prev[1], cur[1], cur[0]))
+                    prev = cur
+                n_hair += 1
+    if n_hair == 0:
+        bm.free()
+        continue
+    me = bpy.data.meshes.new(o.name + "_Haare")
+    bm.to_mesh(me)
+    bm.free()
+    ho = bpy.data.objects.new(o.name + "_Haare", me)
+    o.users_collection[0].objects.link(ho)
+    ho.parent = o
+    src = o.material_slots[0].material.name if o.material_slots else ""
+    FELL.append((ho, "gruen" if "grün" in src else "weiss"))
+    print("Fell:", o.name, n_hair, "Strähnen")
+
 # ---------------- Aufräumen: Partikel, Kameras, Lichter, Hilfsobjekte. Animierte Requisiten bleiben.
 for o in bpy.data.objects:
     for mdf in list(o.modifiers):
@@ -385,9 +441,21 @@ for m in list(bpy.data.materials):
     if info["alpha"] < 1:
         p.inputs["Alpha"].default_value = info["alpha"]
 
+# ---------------- Fell-Materialien (beidseitig, etwas heller als der Körper wie die Haarspitzen im Film)
+for key, colr in (("gruen", (0.2, 0.47, 0.08)), ("weiss", (0.9, 0.9, 0.88))):
+    fm = bpy.data.materials.new("Fellhaare " + key)
+    fm.use_nodes = True
+    fp = next(n for n in fm.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    fp.inputs["Base Color"].default_value = (*colr, 1)
+    fp.inputs["Roughness"].default_value = 0.85
+    fm.use_backface_culling = False
+    for ho, k in FELL:
+        if k == key:
+            ho.data.materials.append(fm)
+
 # ---------------- Schwere Metaball-Meshes ausdünnen
 for o in bpy.data.objects:
-    if o.type == "MESH" and len(o.data.polygons) > 6000 and not o.name.startswith(("Gelände", "Tanne", "Wald")):
+    if o.type == "MESH" and len(o.data.polygons) > 6000 and not o.name.startswith(("Gelände", "Tanne", "Wald")) and not o.name.endswith("_Haare"):
         d = o.modifiers.new("Web_Dezimieren", "DECIMATE")
         d.ratio = max(0.15, 6000 / len(o.data.polygons))
 for o in bpy.data.objects:

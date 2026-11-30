@@ -70,7 +70,7 @@ for i in range(90):
         break
 print("geladen nach", i + 1, "s; Ladeschirm weg:", ev("!document.getElementById('laden')"))
 wait(2)
-print("Geschichte geladen:", ev("!!__dio.story"), "| Spuren:", ev("__dio.story.tr.length"), "| Rentiere:", ev("Object.keys(__dio.N).filter(n => /^Rentier_\d+$/.test(n)).length"))
+print("Geschichte geladen:", ev("!!__dio.story"), "| Spuren:", ev("__dio.story.tr.length"), "| Rentiere:", ev("Object.keys(__dio.N).filter(n => /^Rentier_[0-9]+$/.test(n)).length"))
 
 
 def cam(pos, tgt):
@@ -86,7 +86,8 @@ for f in (200, 440, 480, 560, 610, 690, 860, 1010, 1150, 1290, 1345):
 # Nahaufnahmen
 for name, f, pos, tgt in (("nah-kamin", 690, (5.5, -14, 4), (6.5, -4.5, 2.2)), ("nah-stube", 860, (5.5, -13, 3), (6.0, -4.5, 1.6)),
                           ("nah-dach", 1150, (10, -17, 9), (6, -4.5, 7)), ("nah-muffel", 1345, (-6, -14, 5), (-9.5, -8.3, 3.6)),
-                          ("nah-treffer", 478, (-2, -16, 10), (-4, -1, 13))):
+                          ("nah-treffer", 478, (-2, -16, 10), (-4, -1, 13)), ("nah-muffel-fell", 300, (-7.2, -12.2, 4.4), (-9.6, -8.4, 3.5)),
+                          ("nah-bart", 860, (5.0, -7.2, 2.0), (5.3, -4.2, 1.5))):
     cam(pos, tgt)
     ev(f"__dio.st.phase = 'story'; __dio.st.f = {f}; __dio.st.blend = null;")
     wait(0.5)
@@ -125,11 +126,7 @@ shot("flak3-dach.png")
 key("Escape", "Escape", 27)
 wait(0.5)
 print("Modus nach Esc:", ev("__dio.mode"))
-ev("document.getElementById('btn-flak').click()")
-wait(0.5)
-ev("document.getElementById('szene').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))")
-wait(0.5)
-print("Modus nach Rechtsklick:", ev("__dio.mode"), "| Hilfe sichtbar:", ev("getComputedStyle(document.getElementById('hilfe')).display"), "| Kapitel:", ev("document.getElementById('kapitel').textContent"))
+print("Hilfe sichtbar:", ev("getComputedStyle(document.getElementById('hilfe')).display"), "| Kapitel:", ev("document.getElementById('kapitel').textContent"))
 
 for m in logs:
     p = m.get("params", {})
