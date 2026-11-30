@@ -9,7 +9,7 @@
 ## Checkliste für den Post
 
 - [x] Ergebnis: Film mit Ton in `ergebnis/` (`bescherung-mit-bruchlandung.mp4` in Full HD, 43 MB, und `bescherung-mit-bruchlandung-discord.mp4` in 720p, 9,1 MB für das Discord-Limit von 10 MB)
-- [ ] Ergebnis: Link zur interaktiven Browser-Version (GitHub Pages; dazu Repo öffentlich schalten und Pages aus `/docs` aktivieren)
+- [x] Ergebnis: Link zur interaktiven Browser-Version: https://zappelmann-sketch.github.io/bescherung-mit-bruchlandung/diorama.html (Repo seit 30.11.2026 öffentlich, Pages aus `/docs`)
 - [x] Ergebnis: Standbilder in `ergebnis/` (`standbild-1-vitrine.jpg`, `standbild-2-bescherung.jpg`, `standbild-3-abflug.jpg`, `alle-14-einstellungen.jpg`)
 - [ ] KI-Nachweis: Screenshot der Claude-Code-Sitzung in `ki-nachweis/` (macht der User selbst)
 - [x] KI-Nachweis als Link: Chat-Protokoll `docs/protokoll.html`, Prompts im Wortlaut in `prompts.md`

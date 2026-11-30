@@ -60,7 +60,7 @@ Jede Woche hat einen eigenen Ordner, zum Beispiel `abgabe/01-diorama/`:
   4. Browser: Wer den Mond trifft, macht ihn kurz zum Vollmond, danach springt er auf die berechnete Sichel zurück
   5. Browser: Der Konami-Code (↑↑↓↓←→←→BA) lässt die Flak Geschenkpakete statt Schneebälle verschießen
 - **Ton:** nur Geräusche (Schuss, Treffer, Aufprall, Kamin-Rumpeln, Winterwind) aus freien Quellen, keine Musik. Lizenz jedes Sounds notieren.
-- **Repo:** `zappelmann-sketch/bescherung-mit-bruchlandung` auf GitHub, privat bis zum Abgabetermin. Erst dann öffentlich schalten und GitHub Pages aktivieren, denn eine Pages-Seite wäre auch bei privatem Repo öffentlich erreichbar. `gh` ist angemeldet.
+- **Repo:** `zappelmann-sketch/bescherung-mit-bruchlandung` auf GitHub, seit 30.11.2026 **öffentlich**, GitHub Pages läuft aus `main:/docs` (https://zappelmann-sketch.github.io/bescherung-mit-bruchlandung/). Jeder Push auf `main` ist damit sofort öffentlich. Commits nur mit der anonymen Adresse `235797375+zappelmann-sketch@users.noreply.github.com` (lokal in der Git-Konfiguration gesetzt), nie mit der privaten E-Mail. `gh` ist angemeldet.
 
 **Mond zur Abgabenacht** (berechnet mit PyEphem, Standort Mitte Deutschlands 51.16 N / 10.45 E):
 

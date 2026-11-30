@@ -131,3 +131,8 @@ for m in logs:
 ws.close()
 # Den ganzen Prozessbaum beenden: terminate() allein lässt die Kindprozesse von Edge weiterlaufen (samt Ton der Seite)
 subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+# Sicherheitsnetz: alles beenden, was noch mit dem Testprofil läuft (taskkill erwischt nicht immer jeden Kindprozess)
+subprocess.run(["powershell", "-NoProfile", "-Command",
+                "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -match 'edge-cdp2' } | "
+                "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"],
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
