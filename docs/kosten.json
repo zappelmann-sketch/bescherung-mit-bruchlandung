@@ -1,5 +1,5 @@
 {
-  "stand": "30.11.2026 05:36",
+  "stand": "30.11.2026 11:44",
   "posten": [
     {
       "name": "Eingabe (ungecacht) · claude-opus-5-5",
@@ -27,35 +27,35 @@
     },
     {
       "name": "Eingabe (ungecacht) · claude-fable-5-2",
-      "tokens": 210,
+      "tokens": 332,
       "preis": "8,00 $ je 1 Mio.",
       "kosten": 0.0
     },
     {
       "name": "Cache schreiben (1 Std.) · claude-fable-5-2",
-      "tokens": 617433,
+      "tokens": 1022083,
       "preis": "16,00 $ je 1 Mio.",
-      "kosten": 9.88
+      "kosten": 16.35
     },
     {
       "name": "Cache lesen · claude-fable-5-2",
-      "tokens": 28634095,
+      "tokens": 43414802,
       "preis": "0,20 $ je 1 Mio.",
-      "kosten": 5.73
+      "kosten": 8.68
     },
     {
       "name": "Ausgabe (inkl. Denken) · claude-fable-5-2",
-      "tokens": 132437,
+      "tokens": 242344,
       "preis": "40,00 $ je 1 Mio.",
-      "kosten": 5.3
+      "kosten": 9.69
     }
   ],
-  "summe_tokens": 103700028,
-  "summe_kosten": 52.91,
-  "hinweis": "Stand 30.11.2026 05:36. 317 Modellantworten aus 1 Protokolldatei(en). Preise: Anthropic-API-Listenpreise für Claude Opus 5.5 und Claude Fable 5.2. 98,6 % der Eingabe kamen aus dem Prompt-Cache, der nur einen Bruchteil des normalen Eingabepreises kostet. Tatsächlich bezahlt wurde über das Abo „Claude Max 5x“ für 100.00 USD im Monat – die API-Rechnung entspricht 53 % eines vollen Abo-Monats.",
+  "summe_tokens": 118995414,
+  "summe_kosten": 66.73,
+  "hinweis": "Stand 30.11.2026 11:44. 373 Modellantworten aus 1 Protokolldatei(en). Preise: Anthropic-API-Listenpreise für Claude Opus 5.5 und Claude Fable 5.2. 98,4 % der Eingabe kamen aus dem Prompt-Cache, der nur einen Bruchteil des normalen Eingabepreises kostet. Tatsächlich bezahlt wurde über das Abo „Claude Max 5x“ für 100.00 USD im Monat – die API-Rechnung entspricht 67 % eines vollen Abo-Monats.",
   "zeitraum": [
     "2026-11-29T17:17:56.741Z",
-    "2026-11-30T04:31:41.878Z"
+    "2026-11-30T10:43:20.042Z"
   ],
   "abo": {
     "name": "Claude Max 5x",
