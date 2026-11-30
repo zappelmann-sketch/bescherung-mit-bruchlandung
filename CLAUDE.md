@@ -140,3 +140,4 @@ Der User hat klargestellt: **Ziel ist das Diorama im Browser, der Film ist Neben
 - **Figuren:** Metaball-Radien sind Einflussradien, die sichtbare Fläche liegt bei etwa 60 %. Gürtel und Besätze deshalb per `figuren._girth` am fertigen Mesh ausmessen.
 - **Polarlicht** ist eine eigene Textur (`konzept/tex/polarlicht_v1.exr`, `docs/textur/polarlicht.jpg`) und bewegt sich im Shader. Die Wellenzahlen stehen in `welt.AURORA_WAVES` und identisch in `diorama.js`.
 - Punktlampen dicht an glatten Flächen spiegeln sich in EEVEE als heller Kreis: `specular_factor = 0` setzen.
+- Die Browsertests beenden Edge mit `taskkill /F /T /PID`. Ein bloßes `terminate()` lässt die Kindprozesse weiterlaufen, dann spielt die Seite unsichtbar weiter Ton ab und bremst den Render. Nach Tests prüfen, dass kein `msedge.exe` mit `--headless` übrig ist.

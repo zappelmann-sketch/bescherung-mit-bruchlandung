@@ -137,4 +137,5 @@ for m in logs:
     elif m["method"] == "Log.entryAdded" and p.get("entry", {}).get("level") in ("error",):
         print("LOG:", p["entry"].get("text", "")[:300], p["entry"].get("url", ""))
 ws.close()
-proc.terminate()
+# Den ganzen Prozessbaum beenden: terminate() allein lässt die Kindprozesse von Edge weiterlaufen (samt Ton der Seite)
+subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
