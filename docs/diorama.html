@@ -38,6 +38,18 @@
     <button class="knopf" id="btn-feuer">Feuer</button>
     <button class="knopf" id="btn-ton">🔊 Ton</button>
   </div>
+  <script>
+    // Per Doppelklick geöffnet (file://) blockiert der Browser Module und 3D-Modell. Dann klar sagen, was zu tun ist.
+    if (location.protocol === 'file:') {
+      document.getElementById('ladetext').innerHTML = 'Diese Seite braucht einen Webserver und lässt sich nicht per Doppelklick öffnen.<br>' +
+        'Starte im Projektordner <strong>web-starten.bat</strong>, dann öffnet sich die Seite von selbst.';
+      document.getElementById('ladebalken').style.background = '#c62828';
+    }
+    window.addEventListener('error', (e) => {
+      const el = document.getElementById('ladetext');
+      if (el && location.protocol !== 'file:') el.textContent = 'Fehler beim Laden: ' + (e.message || 'unbekannt') + '. Bitte Seite neu laden.';
+    });
+  </script>
   <script type="module" src="js/diorama.js"></script>
 </body>
 </html>

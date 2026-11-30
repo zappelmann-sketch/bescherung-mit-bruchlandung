@@ -87,7 +87,7 @@ def reindeer_meshes(M, col):
         W.mb_ellipsoid((0, 0.45, 0.05), 0.36, (0.82, 1.0, 1.0)),
         W.mb_ellipsoid((0, 0.0, -0.02), 0.34, (0.84, 1.25, 0.9)),
         W.mb_ball((0, -0.45, 0.06), 0.33),
-        W.mb_capsule((0, 0.62, 0.22), (0, 0.86, 0.62), 0.14),
+        W.mb_capsule((0, 0.6, 0.2), (0, 0.86, 0.62), 0.18),
         W.mb_ellipsoid((0, 0.98, 0.72), 0.15, (0.85, 1.3, 0.85), rot=Quaternion((1, 0, 0), math.radians(-25))),
         W.mb_ellipsoid((0, 1.17, 0.63), 0.09, (0.9, 1.3, 0.8)),
     ]
@@ -117,14 +117,15 @@ def reindeer_meshes(M, col):
         W.sphere(bm, p + Vector((0, 0, -0.03)), 0.035, 4, seg=10, rings=6)
     details = W.mesh_obj("Rentier_Details", bm, [M["auge"], M["nase"], M["geweih"], M["leder"], M["glocke"]], col, smooth_angle=60)
     legs = {}
-    for kind, r_up, r_lo in (("V", 0.09, 0.055), ("H", 0.115, 0.058)):
+    for kind, r_up, r_lo in (("V", 0.12, 0.075), ("H", 0.155, 0.08)):
         up = W.metaball_mesh(f"Rentier_Bein_{kind}_oben", [W.mb_capsule((0, 0, 0), (0, 0, -LEG_LEN), r_up),
                                                            W.mb_ball((0, 0, 0.02), r_up * 1.35)], col, [fur], resolution=0.022)
         lo = W.metaball_mesh(f"Rentier_Bein_{kind}_unten", [W.mb_capsule((0, 0, 0), (0, 0, -LEG_LEN + 0.04), r_lo),
                                                             W.mb_ball((0, 0, 0), r_lo * 1.4)], col, [fur], resolution=0.02)
         bm = bmesh.new()
-        W.sphere(bm, (0, 0.02, -LEG_LEN + 0.02), (0.05, 0.065, 0.045), 0, seg=12, rings=8)
-        hoof = W.mesh_obj(f"Rentier_Huf_{kind}", bm, [M["huf"]], col)
+        W.sphere(bm, (0, 0.02, -LEG_LEN + 0.03), (0.078, 0.095, 0.06), 0, seg=14, rings=8)
+        W.sphere(bm, (0, -0.01, -LEG_LEN + 0.1), (0.085, 0.085, 0.05), 1, seg=12, rings=6)
+        hoof = W.mesh_obj(f"Rentier_Huf_{kind}", bm, [M["huf"], light], col)
         legs[kind] = (up, lo, hoof)
     proto = [body, ruff, details] + [o for v in legs.values() for o in v]
     return body, ruff, details, legs, proto

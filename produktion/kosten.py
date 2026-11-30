@@ -13,6 +13,7 @@ PROJ = os.path.join(os.path.expanduser("~"), ".claude", "projects", "e--Projekt-
 # API-Listenpreise in USD je 1 Mio. Tokens (Stand Preisreferenz 03.11.2026)
 PREISE = {
     "claude-opus-5-5": dict(input=4.00, output=20.00, write_5m=5.00, write_1h=8.00, read=0.20),
+    "claude-fable-5-2": dict(input=8.00, output=40.00, write_5m=10.00, write_1h=16.00, read=0.20),
 }
 
 
@@ -86,11 +87,11 @@ ein_gesamt = sum(t["input"] + t["write_5m"] + t["write_1h"] + t["read"] for t in
 cache_anteil = sum(t["read"] for t in tot.values()) / ein_gesamt * 100
 anz = sum(t["antworten"] for t in tot.values())
 hinweis = (f"Stand {stand}. {anz} Modellantworten aus {len(dateien)} Protokolldatei(en). "
-           f"Preise: Anthropic-API-Listenpreise für Claude Opus 5.5. {de(cache_anteil, 1)} % der Eingabe kamen aus dem "
-           "Prompt-Cache, der nur 5 % des normalen Eingabepreises kostet.")
+           f"Preise: Anthropic-API-Listenpreise für Claude Opus 5.5 und Claude Fable 5.2. {de(cache_anteil, 1)} % der Eingabe kamen aus dem "
+           "Prompt-Cache, der nur einen Bruchteil des normalen Eingabepreises kostet.")
 if abo_name:
     hinweis += (f" Tatsächlich bezahlt wurde über das Abo „{abo_name}“ für {abo_preis:.2f} {waehrung} im Monat – "
-                f"die API-Rechnung wäre {summe_k / abo_preis:.1f}-mal so hoch wie ein voller Abo-Monat." if abo_preis else "")
+                f"die API-Rechnung entspricht {summe_k / abo_preis * 100:.0f} % eines vollen Abo-Monats." if abo_preis else "")
 daten = dict(stand=stand, posten=posten, summe_tokens=summe_t, summe_kosten=round(summe_k, 2), hinweis=hinweis,
              zeitraum=[erste, letzte], abo=dict(name=abo_name, preis=abo_preis, waehrung=waehrung))
 with open(os.path.join(ROOT, "docs", "kosten.json"), "w", encoding="utf-8") as fh:

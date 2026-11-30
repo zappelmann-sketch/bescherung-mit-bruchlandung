@@ -24,10 +24,11 @@ HOUSES = [
 ]
 
 # Vitrine / Kulisse
-PLINTH_X, PLINTH_Y = 21.0, 15.0       # halbe Außenmaße
+PLINTH_X, PLINTH_Y = 22.0, 16.0       # halbe Außenmaße
 TER_X, TER_Y = 20.0, 14.0             # halbe Geländemaße
 R_BD, CY_BD, H_BD = 21.0, -6.0, 21.0
-PHI0, PHI1 = math.radians(-70), math.radians(70)
+PHI0, PHI1 = math.radians(-105), math.radians(105)   # Hufeisen-Kulisse
+H_HOOD = 22.4                         # Oberkante der Glashaube
 
 # Mond (Abgabenacht 03.12.2026, 04:00 MEZ, Mitte Deutschlands)
 MOON_ILLUM = 0.307

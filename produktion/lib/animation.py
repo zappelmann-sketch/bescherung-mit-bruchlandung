@@ -22,7 +22,7 @@ F_TAKEOFF = 1225
 F_FREEZE = 1369
 
 CUTS = [(1, "CAM_01_Vitrine"), (121, "CAM_02_Daecher"), (265, "CAM_03_Muffel"), (361, "CAM_03b_Visier"),
-        (421, "CAM_04_Schuss"), (469, "CAM_05_Treffer"), (553, "CAM_06_Absturz"), (649, "CAM_07_Kamin"),
+        (421, "CAM_04_Schuss"), (453, "CAM_05_Treffer"), (553, "CAM_06_Absturz"), (649, "CAM_07_Kamin"),
         (745, "CAM_08_Stube"), (937, "CAM_09_Kaminnah"), (1033, "CAM_10_Pannenhilfe"), (1225, "CAM_11_Abflug"),
         (1321, "CAM_11b_Karma"), (1369, "CAM_12_Rueckfahrt")]
 
@@ -249,7 +249,7 @@ def build(ctx):
     Mst = st["M"]
 
     # ---------------- Gespann-Bahn (Ort, Gier/Nick/Roll)
-    ridge = Mst @ Vector((-1.5, 0.0, st["zr"] + 0.47))
+    ridge = Mst @ Vector((-2.2, 0.0, st["zr"] + 0.62))
     T = [
         (1, (-15, 5, 12.5), (-90, 0, 0)),
         (120, (-15, 5, 12.5), (-90, 0, 0)),
@@ -258,8 +258,8 @@ def build(ctx):
         (F_HIT, (-4.0, -1.0, 13.0), (-90, -13, 11)),
         (552, (0.5, -3.0, 11.0), (-75, -22, 35)),
         (585, (3.8, -4.2, 8.6), (-85, -20, -18)),
-        (F_CRASH, tuple(ridge), (-90, -12, 8)),
-        (F_TAKEOFF - 5, tuple(ridge), (-90, -12, 8)),
+        (F_CRASH, tuple(ridge), (-90, 3, 4)),
+        (F_TAKEOFF - 5, tuple(ridge), (-90, 3, 4)),
         (1260, tuple(ridge + Vector((2.5, 1.0, 2.0))), (-75, 18, -6)),
         (1320, (12.0, 4.0, 12.5), (-55, 8, -4)),
         (1368, (12.0, 6.0, 14.0), (-50, 3, 0)),
@@ -282,12 +282,12 @@ def build(ctx):
             elif flying:
                 ph, amp = (f / 14.0 + 0.23 * i) % 1.0, 1.0
             else:
-                ph, amp = 0.0, 0.15
+                ph, amp = (f / 40.0 + 0.23 * i) % 1.0, 0.22          # schweben trabend über dem Dach
             G.gallop_pose(joints, ph, amp)
             for hip, knee in joints.values():
                 hip.keyframe_insert("rotation_euler", frame=f)
                 knee.keyframe_insert("rotation_euler", frame=f)
-            bob = 0.06 * math.sin(2 * math.pi * ph) if flying else 0.0
+            bob = 0.06 * math.sin(2 * math.pi * ph) if flying else 0.12 + 0.04 * math.sin(2 * math.pi * ph)
             r.location = base + Vector((0, 0, bob))
             r.keyframe_insert("location", frame=f)
 
@@ -362,12 +362,12 @@ def build(ctx):
             return room(sx, sy, zs + head_len + 0.3) @ upside
         if f <= F_SHAFT1:
             t = (f - F_SHAFT0) / (F_SHAFT1 - F_SHAFT0)
-            z = (zs + head_len - 0.1) + ((zf + 0.25 + head_len) - (zs + head_len - 0.1)) * (t ** 1.4)
+            z = (zs + head_len - 0.1) + ((zf + 0.55 + head_len) - (zs + head_len - 0.1)) * (t ** 1.4)
             wob = 0.03 * math.sin(f * 1.3)
             return room(sx + wob, sy, z) @ upside
         if f <= F_OUT:
             t = smooth01((f - F_SHAFT1) / (F_OUT - F_SHAFT1))
-            pos = Vector((sx, sy, zf + 0.25 + head_len)).lerp(Vector((sx, 1.05, zf + 0.14)), t)
+            pos = Vector((sx, sy, zf + 0.55 + head_len)).lerp(Vector((sx, 1.05, zf + 0.14)), t)
             pos.z += 0.3 * math.sin(math.pi * t)
             q0 = Quaternion((1, 0, 0), math.pi)
             q1 = Quaternion((1, 0, 0), math.pi / 2)        # bäuchlings, Kopf zur Kamera, Füße zum Kamin
@@ -407,9 +407,25 @@ def build(ctx):
         q = Quaternion((0, 0, 1), math.pi * 0.8).slerp((TM(1200) @ seat).to_quaternion(), t)
         return Matrix.Translation(bezier(p0, p1, p2, t)) @ q.to_matrix().to_4x4()
 
+    SQUEEZE = Matrix.Diagonal((0.8, 0.8, 1.06, 1.0))
+
+    def squeeze(f):
+        """1 im Schacht, 0 außerhalb, mit weichen Übergängen."""
+        if F_IN_CHIMNEY - 3 <= f <= F_OUT:
+            return min(1.0, (f - (F_IN_CHIMNEY - 3)) / 4, (F_OUT - f) / 6)
+        if 950 <= f <= 1172:
+            return min(1.0, (f - 950) / 8, (1172 - f) / 8)
+        return 0.0
+
+    def santa_final(f):
+        k = max(0.0, squeeze(f))
+        Mw = santa_world(f)
+        if k > 0:
+            Mw = Mw @ Matrix.Diagonal((1 - 0.2 * k, 1 - 0.2 * k, 1 + 0.06 * k, 1.0))
+        return Mw
     prev = None
     for f in range(1, F_END + 1):
-        prev = key_matrix(sroot, f, santa_world(f), prev)
+        prev = key_matrix(sroot, f, santa_final(f), prev)
     S = SANTA
     for f, name in ((1, "sit"), (F_HIT, "sit"), (F_HIT + 6, "shock"), (F_CRASH - 2, "shock"), (F_CRASH + 6, "dive"),
                     (F_SHAFT1, "dive"), (F_OUT, "lie"), (745, "lie"), (760, "dust"), (775, "stand")):
@@ -449,10 +465,15 @@ def build(ctx):
         elif 832 <= f <= 884:
             Mw = Matrix.Translation(tree_spot) @ Matrix.Translation(-G.SACK_POS)
         else:
-            Mw = santa_world(f) @ sack_back
-            if f > 884:
+            if F_IN_CHIMNEY - 3 <= f <= F_OUT + 2:
+                Mw = santa_world(f) @ Matrix.Translation((0, 0.0, -0.45)) @ Matrix.Diagonal((0.55, 0.55, 0.55, 1)) @ Matrix.Translation(-G.SACK_POS)
+            elif 950 <= f < 1200:
+                Mw = santa_world(f) @ Matrix.Translation((0, 0.22, 0.95)) @ Matrix.Diagonal((0.42, 0.42, 0.42, 1)) @ Matrix.Translation(-G.SACK_POS)
+            else:
+                Mw = santa_world(f) @ sack_back
+            if f > 884 and not 950 <= f < 1200:
                 Mw = Mw @ Matrix.Translation(G.SACK_POS) @ Matrix.Diagonal((0.65, 0.65, 0.65, 1)) @ Matrix.Translation(-G.SACK_POS)
-        if f % 2 == 1 or f in (F_CRASH, 832, 884, 1200):
+        if True:
             for o in sack_objs:
                 pv[o.name] = key_matrix(o, f, Mw, pv[o.name])
     gifts = bpy.data.objects.get("Geschenke_Stube")
@@ -477,29 +498,64 @@ def build(ctx):
     pose(m, F_SHOT + 12, P(neck=(-5, 0, 0), hips=(0, 0, 0)))
     for k, f in enumerate(range(F_HIT, 560, 5)):
         pose(m, f, P(neck=(10 if k % 2 else -8, 0, 0), arm_L1=(-120 if k % 2 else -90, 0, 30), arm_R1=(-120 if k % 2 else -90, 0, -30)))
-    pose(m, 1320, P(neck=(-5, 0, 0), arm_L1=(-60, 0, 10), arm_R1=(-60, 0, -10)))
-    pose(m, 1330, P(neck=(35, 0, 0)))
-    pose(m, 1338, P(neck=(35, 0, 0), arm_L1=(-40, 0, 80), arm_R1=(-40, 0, -80)))
-    pose(m, 1344, P(neck=(-10, 0, 0), arm_L1=(0, 0, 60), arm_R1=(0, 0, -60), hips=(10, 0, 0)))
-    # Karma-Tanne und Schneebrett
+    pose(m, 1320, P(neck=(-5, 0, 0), hips=(0, 0, 0), arm_L1=(-60, 0, 10), arm_R1=(-60, 0, -10), arm_L2=(-30, 0, 0), arm_R2=(-30, 0, 0)))
+    pose(m, 1329, P(neck=(38, 0, 0), arm_L1=(-150, 0, 35), arm_R1=(-150, 0, -35), arm_L2=(-40, 0, 0), arm_R2=(-40, 0, 0)))   # schaut hoch, Arme schützend
+    pose(m, 1336, P(neck=(30, 0, 0), hips=(-5, 0, 0), arm_L1=(-165, 0, 30), arm_R1=(-165, 0, -30)))
+    pose(m, 1341, P(neck=(-30, 0, 0), hips=(55, 0, 0), arm_L1=(-100, 0, 75), arm_R1=(-95, 0, -80), arm_L2=(-15, 0, 0), arm_R2=(-20, 0, 0),
+                    leg_L1=(-100, 0, -25), leg_R1=(-95, 0, 28), leg_L2=(40, 0, 0), leg_R2=(55, 0, 0)))                      # zusammengestaucht
+    pose(m, 1352, P(neck=(-22, 0, 8), hips=(62, 0, 0)))
+    mroot = m["root"]
+    r0 = mroot.location.copy()
+    for f, dz, dy in ((1, 0, 0), (1336, 0, 0), (1341, -0.3, 0.12), (1346, -0.27, 0.12), (F_END, -0.27, 0.12)):
+        mroot.location = r0 + Vector((0, dy, dz))
+        mroot.keyframe_insert("location", frame=f)
     me, _ = wald.protos(M)[1]
     sc.frame_set(1330)
     head = m["neck"].matrix_world.translation + Vector((0, 0, 0.35))
     fwd_k = (tur.matrix_world.to_3x3() @ Vector((0, 1, 0))).normalized()
     rgt_k = fwd_k.cross(Vector((0, 0, 1))).normalized()
-    tree_pos = head + rgt_k * 0.9 - fwd_k * 1.9          # hinter dem Muffel, weg von den Kameras
-    side = (tree_pos - head).normalized()
-    side.z = 0
-    away = Vector((0, 0, 0))
+    tree_pos = head + rgt_k * 2.0 - fwd_k * 3.1          # schräg hinter dem Muffel, ein Ast ragt über ihn
     W.instance("Karma_Tanne", me, ctx["WELT"]["terrain"].users_collection[0], (tree_pos.x, tree_pos.y, LY.H(tree_pos.x, tree_pos.y) - 0.1),
-               rz=0.4, scale=(5.5, 5.5, 6.8))
+               rz=0.4, scale=(6.0, 6.0, 7.4))
+    rk = random.Random(5)
+    start = head + Vector((0, 0, 2.6))
+    lumps = []
+    for k in range(9):
+        bm = bmesh.new()
+        W.ico(bm, (0, 0, 0), 1.0, 0, sub=2)
+        for v in bm.verts:
+            v.co *= rk.uniform(0.82, 1.15)
+        lump = W.mesh_obj(f"Karma_Schnee_{k}", bm, [M["schnee_ast"]], fx)
+        off = Vector((rk.uniform(-0.45, 0.45), rk.uniform(-0.4, 0.4), rk.uniform(-0.15, 0.35)))
+        sz = Vector((rk.uniform(0.22, 0.4), rk.uniform(0.2, 0.36), rk.uniform(0.13, 0.22)))
+        f0 = 1327 + rk.randrange(0, 3)
+        f1 = 1337 + rk.randrange(0, 2)
+        key(lump, 1, loc=start + off, rot=(0, 0, 0), scale=tuple(sz))
+        key(lump, f0, loc=start + off, rot=(0, 0, 0), scale=tuple(sz))
+        key(lump, f1, loc=head + off * 0.7 + Vector((0, 0, 0.1)), rot=deg(rk.uniform(-60, 60), rk.uniform(-60, 60), 0), scale=tuple(sz))
+        # nach dem Aufprall rutscht der Klumpen zur Seite ab und sackt in den Haufen
+        key(lump, f1 + 7, loc=head + Vector((off.x * 2.3, off.y * 2.3, -0.75 - 0.1 * k / 9)), rot=deg(rk.uniform(-90, 90), rk.uniform(-90, 90), 0),
+            scale=tuple(sz * 0.8))
+        for fc in lump.animation_data.action.fcurves if hasattr(lump.animation_data.action, "fcurves") else []:
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+        lumps.append(lump)
+    # Schneehaufen, der nach dem Aufprall um den Muffel anwächst
     bm = bmesh.new()
-    W.sphere(bm, (0, 0, 0), (0.55, 0.45, 0.2), 0, seg=18, rings=10)
-    slab = W.mesh_obj("Karma_Schneebrett", bm, [M["schnee"]], fx)
-    start = head + side * 0.8 + Vector((0, 0, 2.3))
-    for f, p, r in ((1, start, (0, 0, 0)), (1328, start, (0, 0, 0)), (1331, start + Vector((0, 0, -0.1)), deg(10, 5, 0)),
-                    (1338, head + Vector((0, 0, 0.05)), deg(4, -3, 20)), (F_END, head + Vector((0, 0, 0.0)), deg(4, -3, 20))):
-        key(slab, f, loc=p, rot=r, scale=(1.0, 1.0, 1.0) if f < 1338 else (1.25, 1.2, 1.6))
+    W.ico(bm, (0, 0, 0), 1.0, 0, sub=3)
+    for v in bm.verts:
+        if v.co.z < 0:
+            v.co.z *= 0.15
+        n = math.sin(v.co.x * 5.1) * math.cos(v.co.y * 4.3) * 0.09 + rk.uniform(-0.04, 0.04)
+        v.co *= 1.0 + n
+    heap = W.mesh_obj("Karma_Schneehaufen", bm, [M["schnee_ast"]], fx)
+    hp = head + Vector((0, 0, -0.95))
+    start_dummy = None
+    key(heap, 1, loc=hp, scale=(0.01, 0.01, 0.01))
+    key(heap, 1337, loc=hp, scale=(0.01, 0.01, 0.01))
+    key(heap, 1344, loc=hp, scale=(0.85, 0.8, 0.5))
+    key(heap, 1356, loc=hp, scale=(0.95, 0.9, 0.46))
+    hide_keys(heap, [(1, True), (1337, False)])
 
     # ---------------- Pannenhilfe fährt vor, Elfen hüpfen aufs Dach
     troot = tow["root"]
@@ -562,7 +618,7 @@ def build(ctx):
 
     # ---------------- Kulisse und Rundum-Himmel
     welt = ctx["WELT"]
-    for ob in (welt["sky"], welt["frame"]):
+    for ob in welt.get("hide_inside", (welt["sky"], welt["frame"])):
         hide_keys(ob, [(1, False), (F_FLY, True), (F_FREEZE, False)])
     on = sc.world.node_tree.nodes["SKY_on"].outputs[0]
     for f, v in ((1, 0.0), (F_FLY - 1, 0.0), (F_FLY, 1.0), (F_FREEZE - 1, 1.0), (F_FREEZE, 0.0)):
@@ -608,22 +664,22 @@ def build(ctx):
     santa_target = W.empty("Ziel_Weihnachtsmann", camcol, (0, 0, 0))
     santa_target.parent = santa["hips"]
     santa_target.location = (0, 0, 0.3)
-    cam("CAM_01_Vitrine", 32, [(1, (0, -47, 16.5), (0, 0.5, 4.8)), (120, (0, -21, 7.8), (0, 3, 5.5))])
+    cam("CAM_01_Vitrine", 30, [(1, (0, -64, 11.0), (0, 0, 8.6)), (40, (0, -62, 11.0), (0, 0, 8.6)), (120, (0, -21, 7.8), (0, 3, 5.5))])
     cam("CAM_02_Daecher", 22, [(121, (0.5, -6.5, 2.9), None), (264, (0.0, -6.0, 3.1), None)], track=sleigh_target)
     sc.frame_set(300)
     mh = m["neck"].matrix_world.translation
     fwd = (tur.matrix_world.to_3x3() @ Vector((0, 1, 0))).normalized()
     rgt = fwd.cross(Vector((0, 0, 1))).normalized()
-    cam("CAM_03_Muffel", 30, [(265, tuple(mh + fwd * 2.4 - rgt * 0.8 + Vector((0, 0, -0.25))), tuple(mh + Vector((0, 0, 0.15)))),
-                              (360, tuple(mh + fwd * 2.0 - rgt * 0.6 + Vector((0, 0, -0.15))), tuple(mh + Vector((0, 0, 0.1))))],
+    cam("CAM_03_Muffel", 34, [(265, tuple(mh + fwd * 4.8 - rgt * 2.2 + Vector((0, 0, 0.5))), tuple(mh + Vector((0, 0, 0.05)))),
+                              (360, tuple(mh + fwd * 3.3 - rgt * 1.4 + Vector((0, 0, 0.3))), tuple(mh + Vector((0, 0, 0.1))))],
         dof=m["neck"], fstop=2.8)
-    lp = mh + fwd * 0.6 - rgt * 1.6 + Vector((0, 0, 0.9))
+    lp = mh + fwd * 1.9 + rgt * 1.7 + Vector((0, 0, 0.9))
     bm = bmesh.new()
     W.cyl(bm, lp - Vector((0, 0, 3.2)), lp + Vector((0, 0, 0.1)), 0.04, 0, seg=8)
     W.box(bm, lp + Vector((0, 0, 0.25)), (0.22, 0.22, 0.3), 1)
     W.cone(bm, lp + Vector((0, 0, 0.45)), 0.2, 0.02, 0.12, 0, seg=4, smooth=False)
     W.mesh_obj("Stellungslaterne", bm, [M["stahl"], M["laterne"]], fx, smooth_angle=40)
-    W.add_light("Stellungslaterne_Licht", "POINT", lp + Vector((0, 0, 0.25)), 45.0, (1.0, 0.68, 0.36), size=0.08, col=fx)
+    W.add_light("Stellungslaterne_Licht", "POINT", lp + Vector((0, 0, 0.25)), 160.0, (1.0, 0.72, 0.42), size=0.12, col=fx)
     vis = cam("CAM_03b_Visier", 24, parent=cra)
     vis.location = FL.SIGHT_EYE + Vector((0, 0.25, 0))
     vis.rotation_euler = (math.radians(90), 0, 0)
@@ -635,11 +691,12 @@ def build(ctx):
         bpos = sb[0].matrix_world.translation if f >= F_SHOT else muzzles[0]
         c4.location = bpos + Vector((-2.2, -2.6, 0.6))
         c4.keyframe_insert("location", frame=f)
-    c5 = cam("CAM_05_Treffer", 45, track=sleigh_target, dof=sleigh_target, fstop=2.8)
-    for f in range(469, 553, 3):
-        Mt = TM(f)
-        c5.location = Mt @ Vector((-4.6, 0.4, 0.9))
-        c5.keyframe_insert("location", frame=f)
+    hit_target = W.empty("Ziel_Treffer", camcol, (0, 0, 0))
+    hit_target.parent = root
+    hit_target.location = (0, 2.3, 0.5)
+    hp0 = TM(F_HIT).translation
+    c5 = cam("CAM_05_Treffer", 34, [(453, tuple(hp0 + Vector((3.5, -13.5, -4.2))), None),
+                                    (552, tuple(hp0 + Vector((5.5, -12.0, -3.6))), None)], track=hit_target)
     cam("CAM_06_Absturz", 30, [(553, (15.0, -17.0, 7.5), None), (648, (13.5, -15.5, 7.2), None)], track=sleigh_target)
     chim_x, chim_y = (Mst @ Vector((sx, sy, 0))).x, (Mst @ Vector((sx, sy, 0))).y
     cam("CAM_07_Kamin", 35, [(649, (chim_x - 0.3, chim_y - 7.0, 3.9), None), (744, (chim_x - 0.5, chim_y - 6.2, 2.6), None)],
@@ -648,16 +705,17 @@ def build(ctx):
     cam("CAM_09_Kaminnah", 30, [(937, (chim_x - 0.2, chim_y - 4.3, 1.6), None), (1032, (chim_x - 0.2, chim_y - 4.6, 2.0), None)],
         track=santa_target, dof=santa_target, fstop=2.8)
     rt = W.empty("Ziel_Dach", camcol, tuple(ridge + Vector((0.5, -1.5, -1.0))))
-    rt.location = (8.2, -6.6, 3.6)
-    cam("CAM_10_Pannenhilfe", 20, [(1033, (14.8, -16.6, 2.4), None), (1224, (14.0, -16.0, 2.9), None)], track=rt)
+    rt.location = (9.2, -6.8, 3.4)
+    cam("CAM_10_Pannenhilfe", 24, [(1033, (13.2, -17.6, 3.0), None), (1224, (12.2, -16.8, 3.6), None)], track=rt)
     cam("CAM_11_Abflug", 26, [(1225, (-2.0, -16.0, 4.0), None), (1320, (-2.0, -16.0, 4.6), None)], track=sleigh_target)
     sc.frame_set(1330)
     mh = m["neck"].matrix_world.translation
     fwd = (tur.matrix_world.to_3x3() @ Vector((0, 1, 0))).normalized()
     rgt = fwd.cross(Vector((0, 0, 1))).normalized()
     kt = W.empty("Ziel_Muffel", camcol, tuple(mh + Vector((0, 0, 0.5))))
-    cam("CAM_11b_Karma", 28, [(1321, tuple(mh + fwd * 2.6 - rgt * 1.0 + Vector((0, 0, 0.35))), None)], track=kt, dof=kt, fstop=3.5)
-    cam("CAM_12_Rueckfahrt", 32, [(1369, (0, -21, 7.8), (0, 3, 5.5)), (F_END, (0, -47, 16.5), (0, 0.5, 4.8))])
+    kt.location = tuple(mh + Vector((0, 0, 0.25)))
+    cam("CAM_11b_Karma", 26, [(1321, tuple(mh + fwd * 4.2 - rgt * 1.8 + Vector((0, 0, 0.5))), None), (1368, tuple(mh + fwd * 3.8 - rgt * 1.6 + Vector((0, 0, 0.4))), None)], track=kt)
+    cam("CAM_12_Rueckfahrt", 30, [(1369, (0, -21, 7.8), (0, 3, 5.5)), (1460, (0, -63, 11.0), (0, 0, 8.6)), (F_END, (0, -64, 11.0), (0, 0, 8.6))])
     sc.timeline_markers.clear()
     for f, name in CUTS:
         mk = sc.timeline_markers.new(name, frame=f)
@@ -675,12 +733,12 @@ def build(ctx):
         em = emitter(f"Mündung_{k + 1}", fx, mz, 0.08, parent=cra)
         particles(em, f"Mündungspuff_{k + 1}", shp["klumpen"], 70, F_SHOT, F_SHOT + 3, 30, 0.05, 0.6, normal=1.5, rand=1.2,
                   gravity=0.3, drag=0.6, seed=10 + k)
-    burst = emitter("Treffer_Quelle", fx, (0, -1.35, 0.35), 0.5, parent=root)
-    particles(burst, "Flockenexplosion", shp["flocke"], 4200, F_HIT, F_HIT + 8, 150, 0.035, 0.7, normal=3.0, rand=3.4,
+    burst = emitter("Treffer_Quelle", fx, (0, -1.35, 0.35), 0.7, parent=root)
+    particles(burst, "Flockenexplosion", shp["flocke"], 7000, F_HIT, F_HIT + 6, 150, 0.05, 0.7, normal=4.5, rand=4.6,
               objvel=0.2, gravity=0.1, drag=0.6, brownian=0.35, seed=21)
-    particles(burst, "Schneewolke", shp["klumpen"], 900, F_HIT, F_HIT + 5, 70, 0.06, 0.8, normal=1.6, rand=1.8,
+    particles(burst, "Schneewolke", shp["klumpen"], 1800, F_HIT, F_HIT + 4, 80, 0.04, 0.8, normal=2.6, rand=2.8,
               objvel=0.2, gravity=0.05, drag=0.9, brownian=0.2, seed=30)
-    particles(burst, "Schneeklumpen", shp["klumpen"], 160, F_HIT, F_HIT + 4, 100, 0.16, 0.6, normal=2.0, rand=1.6,
+    particles(burst, "Schneeklumpen", shp["klumpen"], 220, F_HIT, F_HIT + 4, 100, 0.085, 0.6, normal=3.0, rand=2.4,
               objvel=0.3, gravity=0.45, drag=0.4, seed=22)
     trail = emitter("Absturz_Spur", fx, (0, -1.3, 0.3), 0.25, parent=root)
     particles(trail, "Absturzspur", shp["flocke"], 900, F_HIT + 4, F_CRASH, 90, 0.035, 0.6, rand=0.5, objvel=-0.15,
@@ -696,14 +754,25 @@ def build(ctx):
               gravity=-0.03, drag=0.7, brownian=0.4, seed=26)
     particles(chim_em, "Rußpuff_Ausstieg", shp["russ"], 60, 1150, 1158, 40, 0.16, 0.6, rand=0.8, gravity=-0.05,
               drag=0.6, brownian=0.4, seed=27)
-    kp = emitter("Karma_Puff", fx, tuple(head), 0.3)
-    particles(kp, "Karma_Puff", shp["klumpen"], 90, 1337, 1340, 40, 0.07, 0.6, normal=1.2, rand=1.0, gravity=0.6, drag=0.3, seed=28)
+    kp = emitter("Karma_Puff", fx, tuple(head + Vector((0, 0, -0.1))), 0.45)
+    particles(kp, "Karma_Puff", shp["klumpen"], 420, 1337, 1341, 34, 0.04, 0.8, normal=2.2, rand=2.0, gravity=0.9, drag=0.25, seed=28)
+    particles(kp, "Karma_Staub", shp["flocke"], 1600, 1337, 1342, 60, 0.03, 0.7, normal=1.6, rand=1.8, gravity=0.12, drag=0.8, brownian=0.3, seed=31)
+    kr = emitter("Karma_Rieseln", fx, tuple(head + Vector((0, 0, 2.5))), 0.5)
+    particles(kr, "Karma_Rieseln", shp["flocke"], 500, 1322, 1345, 40, 0.022, 0.6, rand=0.3, gravity=0.5, drag=0.5, seed=32)
     work = emitter("Reparatur_Funken", fx, tuple(ridge + Vector((0, 0, 0.2))), 0.5)
     particles(work, "Reparatur_Schnee", shp["flocke"], 120, 1126, 1190, 30, 0.025, 0.6, rand=1.5, gravity=0.4, drag=0.3, seed=29)
+    # Aufheller, der mit dem Gespann fliegt, damit es vor dem Nachthimmel nicht zur Silhouette wird
+    aufh = W.add_light("Gespann_Aufheller", "POINT", (7.0, 2.0, -2.5), 1400.0, (0.82, 0.88, 1.0), size=2.5, col=fx)
+    aufh.parent = root
+    aufh.data.use_shadow = False
+    for f, e in ((1, 0.0), (F_FLY - 1, 0.0), (F_FLY, 1400.0), (F_CRASH - 30, 1400.0), (F_CRASH, 0.0), (F_TAKEOFF, 0.0),
+                 (F_TAKEOFF + 25, 1400.0), (F_FREEZE - 1, 1400.0), (F_FREEZE, 0.0)):
+        aufh.data.energy = e
+        aufh.data.keyframe_insert("energy", frame=f)
     # Treffer-Schein
     flash = W.add_light("Treffer_Blitz", "POINT", (0, -1.4, 0.4), 0.0, (0.85, 0.9, 1.0), size=0.8, col=fx)
     flash.parent = root
-    for f, e in ((1, 0.0), (F_HIT - 1, 0.0), (F_HIT + 1, 60.0), (F_HIT + 14, 0.0)):
+    for f, e in ((1, 0.0), (F_HIT - 1, 0.0), (F_HIT + 1, 900.0), (F_HIT + 16, 0.0)):
         flash.data.energy = e
         flash.data.keyframe_insert("energy", frame=f)
     sc.frame_set(1)

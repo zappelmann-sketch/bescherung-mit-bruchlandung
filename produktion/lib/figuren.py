@@ -21,6 +21,42 @@ def _bm_obj(col, parent, name, build_fn, mats, smooth=60, bevel=0.0):
     return _part(col, parent, name, ob)
 
 
+def add_fur(ob, length=0.06, count=1500, children=8, droop=0.02, clump=0.35, seed=1, radius=0.006):
+    """Echtes Zottelfell als Haar-Partikel (Strähnen hängen leicht nach unten)."""
+    ob.modifiers.new("Fell", "PARTICLE_SYSTEM")
+    ps = ob.particle_systems[-1]
+    ps.seed = seed
+    st = ps.settings
+    st.name = f"Fell_{ob.name}"
+    st.type = "HAIR"
+    st.count = count
+    st.hair_length = length
+    st.hair_step = 3
+    st.emit_from = "FACE"
+    st.use_advanced_hair = True
+    st.normal_factor = 0.03
+    st.factor_random = 0.012
+    st.object_align_factor = (0.0, 0.0, -droop)
+    st.child_type = "INTERPOLATED"
+    st.child_percent = 2
+    st.rendered_child_count = children
+    st.clump_factor = clump
+    st.clump_shape = 0.2
+    st.roughness_1 = 0.02
+    st.roughness_endpoint = 0.02
+    st.child_length = 1.0
+    st.root_radius = 1.0
+    st.tip_radius = 0.15
+    st.radius_scale = radius
+    st.material = 1
+    try:
+        st.display_step = 2
+        st.render_step = 3
+    except Exception:
+        pass
+    return ps
+
+
 def limb(col, parent, prefix, side, pivot, seg1, seg2, r1, r2, mat_upper, mat_lower, end_fn=None, end_mats=None, res=0.02):
     """Zweigliedriger Arm/Bein. seg1/seg2: Vektoren vom Gelenk zum nächsten Gelenk."""
     j1 = W.joint(f"{prefix}_{side}_1", col, parent, pivot, size=0.05)
@@ -65,6 +101,7 @@ def santa(M, col, name="Weihnachtsmann"):
                                 C((-0.08, -0.15, 0.25), (-0.03, -0.155, 0.255), 0.018), C((0.03, -0.155, 0.255), (0.08, -0.15, 0.25), 0.018)],
               col, [M["bart"]], resolution=0.015)
     _part(col, neck, f"{name}_Bart", beard)
+    add_fur(beard, 0.05, 1800, droop=0.03, clump=0.5, seed=4, radius=0.005)
 
     def face(bm):
         for s in (-1, 1):
@@ -96,7 +133,7 @@ def santa(M, col, name="Weihnachtsmann"):
     legs = {}
     for side, s in (("L", -1), ("R", 1)):
         arms[side] = limb(col, hips, f"{name}_Arm", side, (s * 0.3, 0, 0.62), Vector((s * 0.05, 0, -0.29)), Vector((s * 0.02, -0.05, -0.25)),
-                          0.085, 0.075, M["samt_rot"], M["samt_rot"], mitten, [M["leder_schwarz"], M["fell_weiss"]])
+                          0.105, 0.092, M["samt_rot"], M["samt_rot"], mitten, [M["leder_schwarz"], M["fell_weiss"]])
         legs[side] = limb(col, hips, f"{name}_Bein", side, (s * 0.13, 0, -0.05), Vector((0, 0, -0.36)), Vector((0, 0, -0.32)),
                           0.115, 0.095, M["samt_rot"], M["samt_rot"], boot, [M["leder_schwarz"]])
     return dict(root=root, hips=hips, neck=neck, arms=arms, legs=legs)
@@ -115,53 +152,81 @@ def santa_sit(fig, lean=0.0):
 
 # ------------------------------------------------------------------ Grüner Muffel (eigene Figur)
 def muffel(M, col, name="Muffel"):
+    """Zotteliger, birnenförmiger Waldschrat mit breitem Grinsen, Hörnchen und Ringelschal."""
+    fur = M["fell_gruen"]
     root = W.joint(name, col, None, (0, 0, 0), size=0.3)
     hips = W.joint(f"{name}_Becken", col, root, (0, 0, 0.62), size=0.12)
-    body = MB(f"{name}_Rumpf", [E((0, 0, 0.15), 0.3, (1.0, 0.9, 1.15)), E((0, 0.02, 0.42), 0.22, (1.05, 0.9, 1.0)),
-                                C((-0.18, 0, 0.55), (0.18, 0, 0.55), 0.09)], col, [M["fell_gruen"]], resolution=0.022)
+    body = MB(f"{name}_Rumpf", [E((0, 0.0, 0.1), 0.4, (1.0, 0.92, 1.0)), E((0, 0.02, 0.4), 0.31, (1.05, 0.92, 1.0)),
+                                C((-0.2, 0.01, 0.56), (0.2, 0.01, 0.56), 0.15), E((0, -0.1, 0.08), 0.3, (1.0, 0.8, 0.9))],
+              col, [fur], resolution=0.022)
     _part(col, hips, f"{name}_Rumpf", body)
+    add_fur(body, 0.075, 2600, seed=2)
 
     def scarf(bm):
-        for k in range(14):
-            a = 2 * math.pi * k / 14
-            W.sphere(bm, (0.15 * math.cos(a), 0.01 + 0.13 * math.sin(a), 0.62), (0.07, 0.07, 0.055), k % 2, seg=10, rings=6)
+        n = 18
+        pts = [Vector((0.2 * math.cos(2 * math.pi * k / n), 0.0 + 0.17 * math.sin(2 * math.pi * k / n), 0.66)) for k in range(n)]
+        for k in range(n):
+            W.cyl(bm, pts[k], pts[(k + 1) % n], 0.075, k % 2, seg=10)
+            W.sphere(bm, pts[k], 0.075, k % 2, seg=10, rings=6)
+        for k in range(6):
+            W.box(bm, (0.1, -0.2 - 0.012 * k, 0.56 - k * 0.075), (0.15, 0.045, 0.076), k % 2, R=W.rot(y=-6))
         for k in range(5):
-            W.box(bm, (0.08, -0.15, 0.5 - k * 0.07), (0.1, 0.03, 0.07), k % 2, R=W.rot(y=-8))
+            W.cyl(bm, (0.04 + 0.03 * k, -0.27, 0.15), (0.04 + 0.03 * k, -0.28, 0.07), 0.008, 0, seg=4)
     _bm_obj(col, hips, f"{name}_Schal", scarf, [M["papier_rot"], M["boje_weiss"]])
-    neck = W.joint(f"{name}_Hals", col, hips, (0, 0, 0.66), size=0.08)
-    head = MB(f"{name}_Kopf", [E((0, -0.02, 0.17), 0.21, (1.15, 1.0, 0.95)), E((0, -0.13, 0.1), 0.13, (1.3, 0.8, 0.7)),
-                               C((-0.18, 0.0, 0.22), (-0.38, 0.05, 0.12), 0.05), C((0.18, 0.0, 0.22), (0.38, 0.05, 0.12), 0.05),
-                               B((-0.38, 0.05, 0.12), 0.06), B((0.38, 0.05, 0.12), 0.06)], col, [M["fell_gruen"]], resolution=0.016)
+    neck = W.joint(f"{name}_Hals", col, hips, (0, 0, 0.7), size=0.08)
+    head = MB(f"{name}_Kopf", [E((0, -0.01, 0.22), 0.27, (1.12, 1.0, 0.98)), E((0, -0.17, 0.11), 0.19, (1.25, 0.9, 0.78)),
+                               B((-0.15, -0.12, 0.1), 0.11), B((0.15, -0.12, 0.1), 0.11),
+                               C((-0.13, -0.19, 0.33), (0.13, -0.19, 0.33), 0.075)], col, [fur], resolution=0.016)
     _part(col, neck, f"{name}_Kopf", head)
+    add_fur(head, 0.022, 2600, seed=3, droop=0.004, children=6)
 
     def face(bm):
         for s in (-1, 1):
-            W.sphere(bm, (s * 0.075, -0.19, 0.22), (0.045, 0.03, 0.035), 0, seg=14, rings=8)
-            W.sphere(bm, (s * 0.075, -0.215, 0.22), 0.016, 1, seg=10, rings=6)
-            W.box(bm, (s * 0.075, -0.2, 0.275), (0.1, 0.03, 0.022), 2, R=W.rot(y=s * 22))
-        W.cyl(bm, (-0.1, -0.21, 0.07), (0.1, -0.21, 0.07), 0.012, 1, seg=6)
-        W.cyl(bm, (-0.1, -0.21, 0.07), (-0.13, -0.2, 0.05), 0.012, 1, seg=6)
-        W.cyl(bm, (0.1, -0.21, 0.07), (0.13, -0.2, 0.09), 0.012, 1, seg=6)
-        W.sphere(bm, (0, -0.25, 0.14), (0.04, 0.035, 0.03), 3, seg=12, rings=6)
-    _bm_obj(col, neck, f"{name}_Gesicht", face, [M["auge_gelb"], M["auge"], M["muetze_dunkel"], M["fell_gruen"]])
-    hat = MB(f"{name}_Mütze", [E((0, 0.0, 0.33), 0.2, (1.1, 1.05, 0.7)), B((0, 0.02, 0.5), 0.08)], col, [M["muetze_dunkel"]],
-             resolution=0.016)
-    _part(col, neck, f"{name}_Mütze", hat)
+            W.sphere(bm, (s * 0.1, -0.235, 0.25), (0.068, 0.045, 0.062), 0, seg=16, rings=10)        # Augapfel gelb
+            W.sphere(bm, (s * 0.092, -0.274, 0.245), (0.022, 0.012, 0.04), 1, seg=10, rings=6)            # Schlitzpupille
+            W.box(bm, (s * 0.105, -0.255, 0.325), (0.17, 0.07, 0.04), 2, R=W.rot(y=s * 24))               # schwere Braue
+            # spitze Ohren
+            W.cone(bm, (s * 0.33, 0.02, 0.3), 0.075, 0.0, 0.3, 4, R=W.rot(y=s * 68, z=s * 12), seg=10)
+            # kleine gebogene Hörner
+            W.cyl(bm, (s * 0.13, 0.0, 0.44), (s * 0.19, -0.01, 0.56), 0.035, 3, seg=8, rad2=0.026)
+            W.cyl(bm, (s * 0.19, -0.01, 0.56), (s * 0.17, -0.05, 0.66), 0.026, 3, seg=8, rad2=0.008)
+        W.sphere(bm, (0, -0.37, 0.165), (0.065, 0.05, 0.05), 2, seg=14, rings=8)                        # Nase
+        # breites Grinsen: dunkler Mundspalt, Zahnreihe, hochgezogene Mundwinkel
+        W.sphere(bm, (0, -0.345, 0.05), (0.18, 0.04, 0.05), 2, seg=18, rings=8)
+        for k in range(7):
+            x = -0.12 + 0.04 * k
+            W.box(bm, (x, -0.385 + 0.025 * abs(k - 3) / 3, 0.07), (0.034, 0.02, 0.045), 5)
+        for s in (-1, 1):
+            W.cyl(bm, (s * 0.15, -0.3, 0.06), (s * 0.21, -0.25, 0.12), 0.018, 2, seg=6, rad2=0.008)
+        # Haarbüschel
+        for k in range(7):
+            a = k * 0.9
+            W.cyl(bm, (0.04 * math.cos(a), 0.02 + 0.04 * math.sin(a), 0.46), (0.1 * math.cos(a), 0.06 + 0.1 * math.sin(a), 0.62 + 0.03 * (k % 3)),
+                  0.022, 4, seg=5, rad2=0.004)
+    _bm_obj(col, neck, f"{name}_Gesicht", face, [M["auge_gelb"], M["auge"], M["muetze_dunkel"], M["geweih"], fur, M["boje_weiss"]])
 
     def hand(bm):
-        W.sphere(bm, (0, 0, -0.05), (0.06, 0.04, 0.07), 0, seg=12, rings=8)
-        for k in range(3):
-            a = math.radians(-25 + 25 * k)
-            W.cyl(bm, (0.03 * math.sin(a), -0.01, -0.09), (0.07 * math.sin(a), -0.03, -0.17), 0.016, 0, seg=6, rad2=0.008)
+        W.sphere(bm, (0, 0, -0.07), (0.085, 0.06, 0.09), 0, seg=14, rings=8)
+        for k in range(4):
+            x = -0.06 + 0.04 * k
+            W.cyl(bm, (x, -0.01, -0.13), (x * 1.3, -0.05, -0.25), 0.027, 0, seg=7, rad2=0.018)
+            W.sphere(bm, (x * 1.3, -0.05, -0.25), 0.02, 0, seg=8, rings=5)
+        W.cyl(bm, (0.07, -0.02, -0.06), (0.14, -0.07, -0.12), 0.027, 0, seg=7, rad2=0.018)
 
     def foot(bm):
-        W.sphere(bm, (0, -0.1, -0.03), (0.1, 0.19, 0.07), 0, seg=14, rings=8)
+        W.sphere(bm, (0, -0.12, -0.02), (0.14, 0.25, 0.1), 0, seg=16, rings=8)
+        for k in range(3):
+            W.sphere(bm, (-0.08 + 0.08 * k, -0.35, -0.04), (0.05, 0.06, 0.05), 0, seg=10, rings=6)
     arms, legs = {}, {}
     for side, s in (("L", -1), ("R", 1)):
-        arms[side] = limb(col, hips, f"{name}_Arm", side, (s * 0.24, 0, 0.53), Vector((s * 0.06, 0, -0.3)), Vector((s * 0.02, -0.05, -0.28)),
-                          0.055, 0.045, M["fell_gruen"], M["fell_gruen"], hand, [M["fell_gruen"]])
-        legs[side] = limb(col, hips, f"{name}_Bein", side, (s * 0.12, 0, -0.05), Vector((0, 0, -0.27)), Vector((0, 0, -0.25)),
-                          0.08, 0.065, M["fell_gruen"], M["fell_gruen"], foot, [M["fell_gruen"]])
+        arms[side] = limb(col, hips, f"{name}_Arm", side, (s * 0.32, 0, 0.52), Vector((s * 0.07, 0, -0.3)), Vector((s * 0.02, -0.05, -0.27)),
+                          0.115, 0.095, fur, fur, hand, [fur])
+        legs[side] = limb(col, hips, f"{name}_Bein", side, (s * 0.17, 0, -0.08), Vector((0, 0, -0.26)), Vector((0, 0, -0.24)),
+                          0.15, 0.125, fur, fur, foot, [fur])
+        for j in arms[side][:2] + legs[side][:2]:
+            for ch in j.children:
+                if ch.type == "MESH":
+                    add_fur(ch, 0.06, 700, seed=7)
     return dict(root=root, hips=hips, neck=neck, arms=arms, legs=legs)
 
 
@@ -209,16 +274,21 @@ def elf(M, col, name, cap_mat="papier_rot", tool="Hammer"):
     arms, legs = {}, {}
     for side, s in (("L", -1), ("R", 1)):
         arms[side] = limb(col, hips, f"{name}_Arm", side, (s * 0.15, 0, 0.29), Vector((s * 0.03, 0, -0.17)), Vector((0, -0.03, -0.15)),
-                          0.04, 0.035, M["elf_gruen"], M["elf_gruen"],
+                          0.058, 0.05, M["elf_gruen"], M["elf_gruen"],
                           hand_tool if side == "R" else (lambda bm: W.sphere(bm, (0, 0, -0.03), 0.035, 0, seg=10, rings=6)),
                           [M["haut"], M["holz_hell"], M["stahl"]] if side == "R" else [M["haut"]], res=0.012)
         legs[side] = limb(col, hips, f"{name}_Bein", side, (s * 0.08, 0, -0.02), Vector((0, 0, -0.2)), Vector((0, 0, -0.2)),
-                          0.05, 0.045, M["elf_gruen"], M["leder"], boot, [M["leder_schwarz"]], res=0.012)
+                          0.075, 0.068, M["elf_gruen"], M["leder"], boot, [M["leder_schwarz"]], res=0.012)
     return dict(root=root, hips=hips, neck=neck, arms=arms, legs=legs)
 
 
 def build(M, col, ctx):
     figs = {}
+    try:
+        bpy.context.scene.render.hair_type = "STRIP"
+        bpy.context.scene.render.hair_subdiv = 1
+    except Exception:
+        pass
     figs["santa"] = santa(M, col)
     figs["muffel"] = muffel(M, col)
     figs["elf1"] = elf(M, col, "Elf_Hammer", "papier_rot", "Hammer")

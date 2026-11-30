@@ -215,6 +215,78 @@ def fur(name, color, scale=60.0, strength=0.5, sheen=1.0, rough=0.85, tip=None):
     return m
 
 
+def needles(name, dark, light):
+    """Nadelzweig: Streifen-UV (u quer, v in Nadelreihen) wird zu einzelnen Nadeln mit Alpha ausgestanzt."""
+    m = W.simple(name, dark, rough=0.6, sheen=0.3, sss=0.1)
+    nt = m.node_tree
+    p = _p(m)
+    L = nt.links
+
+    def mth(op, a=None, b=None, c=None):
+        n = _node(nt, "ShaderNodeMath")
+        n.operation = op
+        for i, v in enumerate((a, b, c)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                L.new(v, n.inputs[i])
+        return n.outputs[0]
+    uv = _node(nt, "ShaderNodeUVMap")
+    sep = _node(nt, "ShaderNodeSeparateXYZ")
+    L.new(uv.outputs[0], sep.inputs[0])
+    u, v = sep.outputs["X"], sep.outputs["Y"]
+    nz = _node(nt, "ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 3.0
+    nz.inputs["Detail"].default_value = 2.0
+    L.new(uv.outputs[0], nz.inputs["Vector"])
+    edge = mth("MULTIPLY", mth("ABSOLUTE", mth("SUBTRACT", u, 0.5)), 2.0)                 # 0 an der Achse, 1 am Rand
+    # Nadeln stehen schräg nach vorn: Reihenphase wandert mit dem Abstand von der Achse
+    phase = mth("ADD", mth("ADD", v, mth("MULTIPLY", edge, 1.6)), mth("MULTIPLY", nz.outputs["Fac"], 1.2))
+    band = mth("LESS_THAN", mth("FRACT", phase), 0.56)
+    reach = mth("LESS_THAN", edge, mth("ADD", 0.62, mth("MULTIPLY", nz.outputs["Fac"], 0.5)))
+    core = mth("LESS_THAN", edge, 0.1)
+    alpha = mth("MAXIMUM", mth("MULTIPLY", band, reach), core)
+    L.new(alpha, p.inputs["Alpha"])
+    cr = _node(nt, "ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].color = (*dark, 1)
+    cr.color_ramp.elements[1].color = (*light, 1)
+    L.new(mth("ADD", mth("MULTIPLY", edge, 0.6), mth("MULTIPLY", nz.outputs["Fac"], 0.5)), cr.inputs["Fac"])
+    mixc = _node(nt, "ShaderNodeMix")
+    mixc.data_type = "RGBA"
+    mixc.inputs["B"].default_value = (0.06, 0.035, 0.02, 1)
+    L.new(core, mixc.inputs["Factor"])
+    L.new(cr.outputs["Color"], mixc.inputs["A"])
+    L.new(mixc.outputs["Result"], p.inputs["Base Color"])
+    for a_, v_ in (("surface_render_method", "DITHERED"), ("blend_method", "HASHED"), ("use_backface_culling", False)):
+        try:
+            setattr(m, a_, v_)
+        except Exception:
+            pass
+    M[name] = m
+    return m
+
+
+def branch_snow(name):
+    """Schneepolster auf Ästen: weich, leicht durchscheinend, feine Körnung über Objektkoordinaten."""
+    m = W.simple(name, (0.9, 0.93, 0.98), rough=0.55, sss=0.45, sheen=0.3)
+    nt = m.node_tree
+    p = _p(m)
+    tc = _node(nt, "ShaderNodeTexCoord")
+    nz = _node(nt, "ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 60.0
+    nz.inputs["Detail"].default_value = 6.0
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    b = _node(nt, "ShaderNodeBump")
+    b.inputs["Strength"].default_value = 0.25
+    nt.links.new(nz.outputs["Fac"], b.inputs["Height"])
+    nt.links.new(b.outputs["Normal"], p.inputs["Normal"])
+    W.setin(p, ["Subsurface Radius"], (0.6, 0.8, 1.0))
+    M[name] = m
+    return m
+
+
 def moon(name, limb_from_zenith_deg, illum, north_tilt_deg=0.0):
     """Mond als Emission: Beleuchtung aus der Blickrichtung jeder Kamera berechnet, damit Phase und Lage überall stimmen."""
     m, nt, p = W._mat(name)
@@ -273,9 +345,12 @@ def build_all():
     S = W.simple
     M["schnee"] = snow("Schnee")
     M["schnee_glow"] = snow("Schneewolke", sparkle=False, emit=0.25)
-    M["sockel"] = W.pbr("Nussbaum furniert", "black_walnut_veneer_01", "2k", scale=0.35, coat=0.8, rough_mul=0.6, nrm=0.4)
+    M["sockel"] = W.pbr("Nussbaum furniert", "black_walnut_veneer_01", "2k", tint=(0.42, 0.27, 0.17), tint_gain=1.0, scale=0.35, coat=0.5, rough_mul=0.7, nrm=0.4)
     M["messing"] = S("Messing", (0.83, 0.62, 0.28), rough=0.22, metal=1.0)
-    M["gravur"] = S("Gravur", (0.03, 0.02, 0.012), rough=0.55)
+    M["gravur"] = S("Gravur", (0.012, 0.01, 0.008), rough=0.5)
+    M["schild"] = S("Schildmessing gebürstet", (0.95, 0.76, 0.42), rough=0.42, metal=1.0)
+    M["parkett"] = W.pbr("Museumsparkett", "wood_floor", "2k", scale=0.16, coat=0.5, rough_mul=0.7, nrm=0.5)
+    M["museumswand"] = W.pbr("Museumswand", "white_plaster_02", "1k", tint=(0.07, 0.13, 0.12), tint_gain=1.0, scale=0.2, nrm=0.5)
     M["falu"] = W.pbr("Holz Falunrot", "wood_planks_grey", "2k", tint=(0.36, 0.05, 0.035), tint_gain=2.0, scale=0.5, nrm=1.0)
     M["ocker"] = W.pbr("Holz Ocker", "wood_planks_grey", "2k", tint=(0.56, 0.38, 0.13), tint_gain=2.0, scale=0.5, nrm=1.0)
     M["dunkelholz"] = W.pbr("Holz dunkel", "wood_planks_grey", "2k", tint=(0.17, 0.1, 0.055), tint_gain=2.0, scale=0.5, nrm=1.0)
@@ -301,14 +376,12 @@ def build_all():
     M["fenster_warm"] = S("Fensterlicht", (1.0, 0.72, 0.42), rough=0.5, emit=(1.0, 0.6, 0.28), es=4.5)
     M["glas_dunkel"] = S("Fenster dunkel", (0.02, 0.025, 0.03), rough=0.04)
     M["vorhang"] = S("Vorhangstoff", (0.7, 0.55, 0.38), rough=0.9, sheen=0.4, sss=0.4)
-    M["glut"] = S("Glut", (0.1, 0.02, 0.0), rough=1.0, emit=(1.0, 0.32, 0.06), es=14.0)
+    M["glut"] = S("Glut", (0.1, 0.02, 0.0), rough=1.0, emit=(1.0, 0.12, 0.01), es=2.2)
     M["russ"] = S("Ruß", (0.012, 0.011, 0.01), rough=0.95)
     M["birke"] = W.pbr("Brennholz", "pine_bark", "1k", tint=(0.6, 0.55, 0.5), tint_gain=1.5, scale=3.0)
-    M["nadeln"] = S("Tannennadeln", (0.02, 0.06, 0.03), rough=0.75, sheen=0.4, sss=0.15)
-    M["nadeln_hell"] = S("Tannennadeln hell", (0.035, 0.085, 0.04), rough=0.75, sheen=0.4, sss=0.15)
-    node_chain = W.node_chain_noise_bump
-    node_chain(M["nadeln"], scale=40, strength=0.5)
-    node_chain(M["nadeln_hell"], scale=40, strength=0.5)
+    M["nadeln"] = needles("Tannennadeln", (0.012, 0.045, 0.022), (0.03, 0.085, 0.035))
+    M["nadeln_hell"] = needles("Tannennadeln hell", (0.018, 0.058, 0.028), (0.045, 0.11, 0.045))
+    M["schnee_ast"] = branch_snow("Schnee auf Ästen")
     M["lichterkette"] = S("Lichterkette", (1.0, 0.8, 0.5), rough=0.3, emit=(1.0, 0.7, 0.36), es=30.0)
     M["kugel_rot"] = S("Christbaumkugel rot", (0.55, 0.015, 0.02), rough=0.12, metal=0.8, coat=1.0)
     M["kugel_gold"] = S("Christbaumkugel gold", (0.95, 0.72, 0.3), rough=0.15, metal=1.0)
@@ -336,15 +409,15 @@ def build_all():
     M["wange"] = S("Wange", (0.8, 0.38, 0.33), rough=0.45, sss=0.3)
     M["fell_weiss"] = fur("Fell weiß", (0.86, 0.86, 0.84), scale=70, strength=0.6)
     M["bart"] = fur("Bart", (0.88, 0.88, 0.87), scale=25, strength=0.8)
-    M["fell_gruen"] = fur("Fell grün", (0.1, 0.3, 0.04), scale=50, strength=0.7, tip=(0.2, 0.42, 0.08))
-    M["fell_reh"] = fur("Rentierfell", (0.2, 0.11, 0.05), scale=90, strength=1.0, tip=(0.38, 0.25, 0.14), sheen=0.45)
+    M["fell_gruen"] = fur("Fell grün", (0.16, 0.42, 0.06), scale=50, strength=0.7, tip=(0.32, 0.6, 0.12))
+    M["fell_reh"] = fur("Rentierfell", (0.36, 0.21, 0.11), scale=90, strength=0.35, tip=(0.55, 0.38, 0.22), sheen=0.3)
     M["fell_hell"] = fur("Rentierfell hell", (0.6, 0.52, 0.42), scale=55, strength=0.45, sheen=0.4)
     M["geweih"] = S("Geweih", (0.6, 0.52, 0.4), rough=0.6)
     W.node_chain_noise_bump(M["geweih"], scale=20, strength=0.3)
     M["huf"] = S("Huf", (0.05, 0.04, 0.035), rough=0.4)
     M["nase"] = S("Nase", (0.06, 0.05, 0.05), rough=0.25)
     M["auge"] = S("Auge", (0.02, 0.015, 0.01), rough=0.05, coat=1.0)
-    M["auge_gelb"] = S("Augen gelb", (0.75, 0.62, 0.08), rough=0.1, coat=1.0, emit=(0.8, 0.65, 0.1), es=0.4)
+    M["auge_gelb"] = S("Augen gelb", (0.85, 0.7, 0.08), rough=0.1, coat=1.0, emit=(0.9, 0.7, 0.1), es=1.2)
     M["muetze_dunkel"] = W.pbr("Strick dunkel", "velour_velvet", "1k", tint=(0.08, 0.08, 0.1), tint_gain=2.5, scale=4.0, desat=1.0, sheen=0.6)
     M["elf_gruen"] = W.pbr("Elfenstoff grün", "velour_velvet", "1k", tint=(0.05, 0.25, 0.1), tint_gain=2.5, scale=3.0, desat=1.0, sheen=0.6)
     M["warnweste"] = S("Warnweste", (0.85, 0.75, 0.02), rough=0.6, emit=(0.6, 0.55, 0.0), es=0.15)
@@ -352,5 +425,6 @@ def build_all():
     M["kennzeichen"] = S("Kennzeichen", (0.88, 0.88, 0.86), rough=0.4)
     M["holz_hell"] = W.pbr("Holz hell", "fine_grained_wood", "2k", scale=0.8, nrm=0.6, coat=0.05)
     M["kerze"] = S("Kerze", (0.85, 0.78, 0.6), rough=0.4, sss=0.6)
-    M["flamme"] = S("Flamme", (1.0, 0.7, 0.3), rough=0.5, emit=(1.0, 0.6, 0.2), es=20.0)
+    M["flamme"] = S("Flamme", (0.0, 0.0, 0.0), rough=1.0, emit=(1.0, 0.17, 0.004), es=1.8)
+    M["flamme_kern"] = S("Flamme Kern", (1.0, 0.5, 0.08), rough=0.5, emit=(1.0, 0.42, 0.04), es=7.0)
     return M

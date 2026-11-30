@@ -68,35 +68,37 @@ def build(M, col):
     yb = d / 2 - t - 0.45
     zs = zt + 1.15
     for s in (-1, 1):
-        W.box(bm, (cx + s * 0.55, yb, (zf + zs) / 2), (0.5, 0.9, zs - zf), I_BRICK)
-        W.box(bm, (cx + s * 0.29, yb + 0.05, (zf + zs) / 2), (0.02, 0.8, zs - zf), I_SOOT)
-    W.box(bm, (cx, d / 2 - t - 0.12, (zf + zs) / 2), (0.6, 0.24, zs - zf), I_SOOT)
-    W.box(bm, (cx, yb - 0.35, zf + 1.03), (0.6, 0.2, 0.45), I_BRICK)
-    W.box(bm, (cx, yb - 0.5, zf + 1.31), (2.1, 0.4, 0.1), I_CORE)
-    W.box(bm, (cx, yb - 0.62, zf + 0.03), (2.1, 0.7, 0.06), I_STONE)
+        W.box(bm, (cx + s * 0.74, yb, (zf + zs) / 2), (0.5, 0.9, zs - zf), I_BRICK)
+        W.box(bm, (cx + s * 0.48, yb + 0.05, (zf + zs) / 2), (0.02, 0.8, zs - zf), I_SOOT)
+    W.box(bm, (cx, d / 2 - t - 0.12, (zf + zs) / 2), (0.98, 0.24, zs - zf), I_SOOT)
+    W.box(bm, (cx, yb - 0.35, zf + 1.03), (0.98, 0.2, 0.45), I_BRICK)
+    W.box(bm, (cx, yb - 0.5, zf + 1.31), (2.5, 0.4, 0.1), I_CORE)
+    W.box(bm, (cx, yb - 0.62, zf + 0.03), (2.5, 0.7, 0.06), I_STONE)
     zc_top = zr + 0.95
-    W.box(bm, (cx, yb + 0.05, (zt + 0.6 + zc_top) / 2), (1.1, 1.0, zc_top - zt - 0.6), I_BRICK)
-    W.box(bm, (cx, yb + 0.05, zc_top + 0.05), (1.26, 1.16, 0.1), I_STONE)
-    W.box(bm, (cx, yb + 0.05, zc_top + 0.07), (0.6, 0.5, 0.1), I_BLACK)
-    W.box(sbm, (cx - 0.45, yb + 0.05, zc_top + 0.13), (0.3, 1.1, 0.08), 0)
-    W.box(sbm, (cx + 0.45, yb + 0.05, zc_top + 0.13), (0.3, 1.1, 0.08), 0)
+    W.box(bm, (cx, yb + 0.05, (zt + 0.6 + zc_top) / 2), (1.48, 1.0, zc_top - zt - 0.6), I_BRICK)
+    W.box(bm, (cx, yb + 0.05, zc_top + 0.05), (1.64, 1.16, 0.1), I_STONE)
+    W.box(bm, (cx, yb + 0.05, zc_top + 0.07), (0.96, 0.6, 0.1), I_BLACK)
+    W.box(sbm, (cx - 0.66, yb + 0.05, zc_top + 0.13), (0.26, 1.1, 0.08), 0)
+    W.box(sbm, (cx + 0.66, yb + 0.05, zc_top + 0.13), (0.26, 1.1, 0.08), 0)
     # Feuer: Scheite und Glut
     for k, (ox, oy, rz) in enumerate(((-0.12, 0.0, 15), (0.12, 0.05, -20), (0.0, -0.08, 80))):
         p = Vector((cx + ox, yb - 0.1 + oy, zf + 0.12 + (0.1 if k == 2 else 0)))
         dv = Matrix.Rotation(math.radians(rz), 3, "Z") @ Vector((0, 0.22, 0))
         W.cyl(bm, p - dv, p + dv, 0.06, I_LOG, seg=10)
     W.box(bm, (cx, yb - 0.1, zf + 0.04), (0.5, 0.45, 0.06), I_EMBER)
-    for k in range(5):
-        W.cone(bm, (cx + rnd.uniform(-0.16, 0.16), yb - 0.1 + rnd.uniform(-0.1, 0.1), zf + 0.3), 0.06, 0.0,
-               rnd.uniform(0.18, 0.32), I_FLAME, seg=8)
+    for k in range(11):
+        fx_, fy_ = cx + rnd.uniform(-0.26, 0.26), yb - 0.1 + rnd.uniform(-0.12, 0.1)
+        hgt = rnd.uniform(0.2, 0.46) * (1.0 - 0.8 * abs(fx_ - cx))
+        W.cone(bm, (fx_, fy_, zf + 0.16 + hgt / 2), rnd.uniform(0.05, 0.085), 0.0, hgt, I_FLAME, seg=8,
+               R=W.rot(x=rnd.uniform(-8, 8), y=rnd.uniform(-10, 10)))
     # Strümpfe am Sims
-    for sx in (-0.6, 0.6):
+    for sx in (-0.9, 0.9):
         p = Vector((cx + sx, yb - 0.72, zf + 1.05))
         W.box(bm, p + Vector((0, 0, 0)), (0.16, 0.08, 0.32), I_VELVET)
         W.box(bm, p + Vector((0.06, 0, -0.17)), (0.26, 0.08, 0.12), I_VELVET)
         W.box(bm, p + Vector((0, 0, 0.18)), (0.2, 0.1, 0.08), I_FUR)
     # Kerzen auf dem Sims
-    for sx in (-0.85, 0.85):
+    for sx in (-1.1, 1.1):
         W.cyl(bm, (cx + sx, yb - 0.5, zf + 1.36), (cx + sx, yb - 0.5, zf + 1.56), 0.035, I_CANDLE, seg=10)
         W.cone(bm, (cx + sx, yb - 0.5, zf + 1.6), 0.016, 0.0, 0.07, I_FLAME, seg=6)
     # Teppich, Sessel, Beistelltisch mit Milch und Keksen

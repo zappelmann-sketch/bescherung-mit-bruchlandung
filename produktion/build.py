@@ -77,6 +77,9 @@ if "gespann" in CTX and "animation" not in OPTIONAL:
     g["root"].rotation_euler = R.to_euler("XYZ")
     for i, (r, j) in enumerate(g["deer"]):
         OPTIONAL["gespann"].gallop_pose(j, 0.15 + 0.23 * i)
+# Sichtachsen der Kameras auf Pannenhilfe, Treffer und Muffel freihalten
+obstacles += [(12.0, -12.0, 3.6), (15.0, -13.0, 3.2), (14.5, -10.0, 2.6), (17.2, -11.6, 2.6), (10.5, -13.5, 3.0),
+              (-6.5, -11.0, 3.0), (-12.5, -10.5, 2.4)]
 wald.place_forest(M, W.collection("Wald"), obstacles)
 if "effekte" in OPTIONAL:
     CTX["effekte"] = OPTIONAL["effekte"].build(M, W.collection("Effekte"), CTX)

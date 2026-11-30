@@ -148,6 +148,13 @@
       `<div class="karte"><img src="bilder/szenen/sb_${String(i + 1).padStart(2, '0')}.jpg" alt="${t}" loading="lazy">
        <div class="txt"><div class="nr">SZENE ${nr}</div><strong>${t}</strong><br>${d}</div></div>`).join('');
 
+    if (location.protocol === 'file:') {
+      // Per Doppelklick geöffnet: Die 3D-Version und die Kostentabelle brauchen einen Webserver.
+      const h = document.createElement('p');
+      h.style.cssText = 'background:#7a1c1c;color:#fff;padding:12px 16px;border-radius:10px;margin:16px auto;max-width:900px';
+      h.innerHTML = 'Diese Seite wurde als Datei geöffnet. Die 3D-Version funktioniert so nicht. Starte im Projektordner <strong>web-starten.bat</strong>.';
+      document.body.prepend(h);
+    }
     fetch('kosten.json').then((r) => r.json()).then((k) => {
       const f = (n) => n.toLocaleString('de-DE');
       const e = (n) => n.toLocaleString('de-DE', { style: 'currency', currency: 'USD' });
