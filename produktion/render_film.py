@@ -17,7 +17,7 @@ def arg(name, default):
 ROOT = os.path.dirname(os.path.dirname(bpy.data.filepath))
 OUT = os.path.join(ROOT, arg("--out", "produktion/frames"))
 RES = arg("--res", 100)
-SAMPLES = arg("--samples", 64)
+SAMPLES = arg("--samples", 40)
 START = arg("--start", 1)
 END = arg("--end", 1488)
 ENGINE = arg("--engine", "EEVEE")
@@ -48,6 +48,24 @@ else:
     sc.cycles.device = "GPU"
     sc.cycles.samples = SAMPLES
     sc.cycles.use_denoising = True
+# Tempo: Museumslampen nur in den Vitrinen-Einstellungen, dort wirft nur die Hauptlampe Schatten
+for ob in bpy.data.objects:
+    if ob.type == "LIGHT" and ob.name.startswith("Museum"):
+        ob.data.use_shadow = ob.name == "Museumslicht"
+        for f, hidden in ((1, False), (121, True), (1369, False)):
+            ob.hide_render = hidden
+            ob.keyframe_insert("hide_render", frame=f)
+# Nadelzweige: sichtbare Nadeln bleiben ausgestanzt, ihre Schatten werden ohne Transparenz gerechnet
+for m in bpy.data.materials:
+    if m.name.startswith("Tannennadeln"):
+        for a_ in ("use_transparent_shadow",):
+            try:
+                setattr(m, a_, False)
+            except Exception as ex:
+                print("Material-Einstellung", a_, ex)
+for ps in bpy.data.particles:
+    if ps.type == "HAIR":
+        ps.rendered_child_count = min(ps.rendered_child_count, 5)
 sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
 sc.render.resolution_percentage = RES
 sc.render.image_settings.file_format = "PNG"

@@ -64,7 +64,27 @@ if sky:
     small = px[::2, ::2]
     save_rgb("web_himmel", srgb(small * 1.0), os.path.join(TEXOUT, "himmel.jpg"), fmt="JPEG")
 
+# ---------------- Nadel-Textur mit Alpha (ersetzt den prozeduralen Nadelkamm des Films)
+NW, NH = 128, 64
+uu = (np.arange(NW) + 0.5) / NW
+vv = (np.arange(NH) + 0.5) / NH
+UU, VV = np.meshgrid(uu, vv)
+edge = np.abs(UU - 0.5) * 2
+band = np.mod(VV + edge * 1.6, 1.0) < 0.56
+alpha = np.where(((band) & (edge < 0.86)) | (edge < 0.1), 1.0, 0.0)
+rgb = np.ones((NH, NW, 3)) * np.array([0.05, 0.13, 0.06]) * (0.75 + 0.6 * edge[..., None])
+rgb[edge < 0.1] = (0.12, 0.08, 0.05)
+nadel_img = bpy.data.images.new("web_nadeln", NW, NH, alpha=True)
+nadel_img.pixels.foreach_set(np.concatenate([srgb(rgb), alpha[..., None]], axis=2).astype(np.float32).ravel())
+nadel_img.filepath_raw = os.path.join(TEXOUT, "nadeln.png")
+nadel_img.file_format = "PNG"
+nadel_img.save()
+
 # ---------------- Aufräumen: Effekte, Kameras, Lichter, Hilfsobjekte
+for o in bpy.data.objects:
+    for mdf in list(o.modifiers):
+        if mdf.type == "PARTICLE_SYSTEM":
+            o.modifiers.remove(mdf)
 for cname in ("Effekte", "Partikelformen", "Kameras"):
     c = bpy.data.collections.get(cname)
     if c:
@@ -199,6 +219,10 @@ for m in list(bpy.data.materials):
         special = "sky"
     elif m.name == "Mond":
         special = "moon"
+    elif m.name.startswith("Tannennadeln"):
+        special = "needles"
+    elif m.name == "Vitrinenglas":
+        special = "glass"
     if any(m.name.startswith(k) for k in CONST_ONLY):
         info["img"] = None
         if m.name.startswith("Schnee"):
@@ -227,6 +251,29 @@ for m in list(bpy.data.materials):
         nt.links.new(t.outputs["Color"], p.inputs["Base Color"])
         p.inputs["Roughness"].default_value = 0.6
         p.inputs["Metallic"].default_value = 0.3
+        continue
+    if special == "needles":
+        t = tex(nadel_img)
+        nt.links.new(t.outputs["Color"], p.inputs["Base Color"])
+        rd = nt.nodes.new("ShaderNodeMath")
+        rd.operation = "ROUND"
+        nt.links.new(t.outputs["Alpha"], rd.inputs[0])
+        nt.links.new(rd.outputs[0], p.inputs["Alpha"])
+        p.inputs["Roughness"].default_value = 0.7
+        for a_, v_ in (("blend_method", "CLIP"), ("use_backface_culling", False)):
+            try:
+                setattr(m, a_, v_)
+            except Exception:
+                pass
+        continue
+    if special == "glass":
+        p.inputs["Base Color"].default_value = (0.85, 0.93, 1.0, 1)
+        p.inputs["Roughness"].default_value = 0.05
+        p.inputs["Alpha"].default_value = 0.08
+        try:
+            m.blend_method = "BLEND"
+        except Exception:
+            pass
         continue
     if special == "sky":
         img = bpy.data.images.get("web_himmel")
@@ -289,6 +336,6 @@ for o in bpy.data.objects:
 out = os.path.join(WEB, "modelle", "diorama.glb")
 bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_apply=True, export_animations=False,
                           export_lights=False, export_cameras=False, export_draco_mesh_compression_enable=True,
-                          export_draco_mesh_compression_level=6, export_gpu_instances=True, export_image_format="JPEG",
+                          export_draco_mesh_compression_level=6, export_gpu_instances=True, export_image_format="AUTO",
                           export_jpeg_quality=82, export_yup=True, use_visible=False)
 print("GLB:", out, round(os.path.getsize(out) / 1e6, 1), "MB")

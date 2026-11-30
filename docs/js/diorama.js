@@ -8,11 +8,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);           // Blender -> Three
 const DEG = Math.PI / 180;
 const MOON = { illum: 0.307, limbFromZenith: 144.3 };          // Abgabenacht 03.12.2026, 04:00 MEZ
-const RIDGE = B(5.0, -4.5, 7.07);                              // Landeplatz auf dem Stubendach
+const RIDGE = B(4.3, -4.5, 7.22);                              // Landeplatz auf dem Stubendach
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('szene');
@@ -28,12 +29,14 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x040406);
 const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.05, 900);
-camera.position.copy(B(0, -47, 16.5));
+camera.position.copy(B(0, -60, 11));
 const controls = new OrbitControls(camera, canvas);
-controls.target.copy(B(0, 0.5, 4.8));
+controls.target.copy(B(0, 0, 8));
 controls.enableDamping = true;
 controls.minDistance = 12;
-controls.maxDistance = 75;
+controls.maxDistance = 72;
+controls.minAzimuthAngle = -80 * DEG;
+controls.maxAzimuthAngle = 80 * DEG;
 controls.maxPolarAngle = 88 * DEG;
 controls.update();
 
@@ -46,9 +49,19 @@ Object.assign(moonLight.shadow.camera, { left: -26, right: 26, top: 26, bottom: 
 moonLight.shadow.bias = -0.0006;
 scene.add(moonLight);
 scene.add(new THREE.HemisphereLight(0x3a4c78, 0x0a0c12, 0.9));
-const museum = new THREE.SpotLight(0xffe2c0, 220, 80, 28 * DEG, 0.6);
-museum.position.copy(B(0, -34, 12));
-museum.target.position.copy(B(0, -15, -1.5));
+const museum = new THREE.SpotLight(0xffe2c0, 2400, 0, 50 * DEG, 0.8, 2);
+museum.position.copy(B(0, -44, 34));
+museum.target.position.copy(B(0, -12, -2));
+const wandlicht = new THREE.SpotLight(0xffd9a8, 5200, 0, 70 * DEG, 0.9, 2);
+wandlicht.position.copy(B(0, 10, 44));
+wandlicht.target.position.copy(B(0, 46, 10));
+scene.add(wandlicht, wandlicht.target);
+const schildlicht = new THREE.PointLight(0xffe6c8, 90, 30, 2);
+schildlicht.position.copy(B(0, -22, 1.5));
+scene.add(schildlicht);
+// Schwache Raumumgebung, damit Messing und Glas etwas zu spiegeln haben
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.18;
 scene.add(museum, museum.target);
 for (const [x, y, z, e, c] of [[6.7, -4.9, 3.6, 30, 0xffa860], [-1.5, -2.7, 2.4, 22, 0xffb870], [1.8, -2.6, 3.4, 8, 0xffa850],
   [-5.2, -0.6, 3.4, 8, 0xffa850], [2.4, 1.6, 3.4, 8, 0xffa850], [7.4, -2.9, 1.2, 10, 0xff7020]]) {
@@ -77,12 +90,14 @@ loader.load('modelle/diorama.glb', (gltf) => {
   root.traverse((o) => {
     if (o.name) N[o.name] = o;
     if (o.isMesh) {
-      o.castShadow = !/Himmel|Mond|Kulisse/.test(o.name);
+      o.castShadow = !/Himmel|Mond|Kulisse|Glashaube|Museum|Haubenprofile/.test(o.name);
       o.receiveShadow = true;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
         if (m && m.emissiveIntensity !== undefined && m.emissive && m.emissive.getHex() !== 0) m.toneMapped = true;
         if (m && /Himmelskulisse/.test(m.name)) { m.toneMapped = false; m.emissiveIntensity = 1.0; }
+        if (m && /Vitrinenglas/.test(m.name)) { m.transparent = true; m.opacity = 0.05; m.color.set(0x1a2530); m.depthWrite = false; m.roughness = 0.04; m.side = THREE.DoubleSide; o.renderOrder = 5; }
+        if (m && /Tannennadeln/.test(m.name)) { m.alphaTest = 0.5; m.transparent = false; m.side = THREE.DoubleSide; }
       }
     }
   });
@@ -147,7 +162,7 @@ function setupSkyDome() {
       void main(){
         vec3 d = normalize(vD);
         float phi = atan(d.x, -d.z);
-        float u = phi * 0.409255 + 0.5; u = 1.0 - abs(mod(u, 2.0) - 1.0);
+        float u = phi * 0.272837 + 0.5; u = 1.0 - abs(mod(u, 2.0) - 1.0);
         float z = d.y;
         float v = clamp(z / sqrt(max(1.0 - z * z, 1e-4)), 0.0, 0.999);
         if (z < 0.0) v = 0.0;
@@ -402,8 +417,8 @@ function applyAim(dt) {
 function setMode(m) {
   mode = m;
   document.body.dataset.modus = m;
-  const showcase = ['Himmelskulisse', 'Kulissenrahmen'];
-  for (const n of showcase) if (N[n]) N[n].visible = m !== 'flak';
+  // Im Flak-Modus verschwinden Kulisse, Glashaube und Ausstellungsraum, dafür gibt es den Rundum-Himmel
+  for (const [n, o] of Object.entries(N)) if (/^(Himmelskulisse|Kulissenrahmen|Glashaube|Haubenprofile|Museum_)/.test(n)) o.visible = m !== 'flak';
   if (skyDome) skyDome.visible = m === 'flak';
   const cra = N['Flak_Wiege'];
   if (m === 'flak' && cra) {

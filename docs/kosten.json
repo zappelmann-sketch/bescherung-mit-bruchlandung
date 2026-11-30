@@ -1,5 +1,5 @@
 {
-  "stand": "30.11.2026 00:00",
+  "stand": "30.11.2026 02:58",
   "posten": [
     {
       "name": "Eingabe (ungecacht) · claude-opus-5-5",
@@ -27,35 +27,35 @@
     },
     {
       "name": "Eingabe (ungecacht) · claude-fable-5-2",
-      "tokens": 76,
+      "tokens": 180,
       "preis": "8,00 $ je 1 Mio.",
       "kosten": 0.0
     },
     {
       "name": "Cache schreiben (1 Std.) · claude-fable-5-2",
-      "tokens": 351892,
+      "tokens": 499429,
       "preis": "16,00 $ je 1 Mio.",
-      "kosten": 5.63
+      "kosten": 7.99
     },
     {
       "name": "Cache lesen · claude-fable-5-2",
-      "tokens": 10741661,
+      "tokens": 27303204,
       "preis": "0,20 $ je 1 Mio.",
-      "kosten": 2.15
+      "kosten": 5.46
     },
     {
       "name": "Ausgabe (inkl. Denken) · claude-fable-5-2",
-      "tokens": 80131,
+      "tokens": 125844,
       "preis": "40,00 $ je 1 Mio.",
-      "kosten": 3.21
+      "kosten": 5.03
     }
   ],
-  "summe_tokens": 85489613,
-  "summe_kosten": 42.99,
-  "hinweis": "Stand 30.11.2026 00:00. 256 Modellantworten aus 1 Protokolldatei(en). Preise: Anthropic-API-Listenpreise für Claude Opus 5.5 und Claude Fable 5.2. 98,6 % der Eingabe kamen aus dem Prompt-Cache, der nur einen Bruchteil des normalen Eingabepreises kostet. Tatsächlich bezahlt wurde über das Abo „Claude Max 5x“ für 100.00 USD im Monat – die API-Rechnung entspricht 43 % eines vollen Abo-Monats.",
+  "summe_tokens": 102244510,
+  "summe_kosten": 50.49,
+  "hinweis": "Stand 30.11.2026 02:58. 305 Modellantworten aus 1 Protokolldatei(en). Preise: Anthropic-API-Listenpreise für Claude Opus 5.5 und Claude Fable 5.2. 98,7 % der Eingabe kamen aus dem Prompt-Cache, der nur einen Bruchteil des normalen Eingabepreises kostet. Tatsächlich bezahlt wurde über das Abo „Claude Max 5x“ für 100.00 USD im Monat – die API-Rechnung entspricht 50 % eines vollen Abo-Monats.",
   "zeitraum": [
     "2026-11-29T17:17:56.741Z",
-    "2026-11-29T22:58:22.192Z"
+    "2026-11-30T01:58:45.160Z"
   ],
   "abo": {
     "name": "Claude Max 5x",

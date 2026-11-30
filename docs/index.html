@@ -49,13 +49,13 @@
     <h2>Alles selbst gebaut, Zeile für Zeile</h2>
     <div class="zwei">
       <div>
-        <p>Das komplette Diorama entstand in einer einzigen Sitzung mit <strong>Claude Code</strong>. Die KI hat jedes Modell als Python-Code für <strong>Blender 5.2</strong> geschrieben: Häuser mit Fensterrahmen und Kränzen, Tannen aus einzelnen Astquirlen, die Flak im Tarnfleck, Gliederfiguren für Weihnachtsmann, Muffel, Elfen und Rentiere. Fertige 3D-Modelle aus dem Netz kamen nicht zum Einsatz.</p>
+        <p>Das komplette Diorama entstand in einer einzigen Sitzung mit <strong>Claude Code</strong>. Die KI hat jedes Modell als Python-Code für <strong>Blender 5.2</strong> geschrieben: Häuser mit Fensterrahmen und Kränzen, Tannen mit einzelnen Nadeln und Schneepolstern, die Flak im Tarnfleck, den zotteligen Muffel mit echtem Fell, Weihnachtsmann, Elfen und Rentiere. Das Ganze steht als Museumsvitrine mit Glashaube und Messingschild in einem Ausstellungsraum. Fertige 3D-Modelle aus dem Netz kamen nicht zum Einsatz.</p>
         <p>Gerendert wurde der Film headless mit EEVEE auf einer GTX 1080. Die Texturen stammen von <a href="https://polyhaven.com">Poly Haven</a> (CC0), die Mondkarte von der NASA. Die Browser-Version läuft mit Three.js und nutzt exakt dieselben Modelle.</p>
         <p>Der Ablauf: Konzept im Gespräch, gerenderter Vorschlag, Fragerunden, Drehbuch mit Animatic, dann Bau, Animation, Ton und Web.</p>
       </div>
       <div>
         <div class="zahlen">
-          <div class="zahl"><b>529</b><span>Objekte in der Szene</span></div>
+          <div class="zahl"><b>544</b><span>Objekte in der Szene</span></div>
           <div class="zahl"><b>1488</b><span>Frames bei 24 fps</span></div>
           <div class="zahl"><b>14</b><span>Kameraeinstellungen</span></div>
           <div class="zahl"><b>0</b><span>fremde 3D-Modelle</span></div>
@@ -129,7 +129,7 @@
 
   <script>
     const SZENEN = [
-      ['01', 'Vitrine', 'Ein stiller Ausstellungsraum. Die Kamera fährt über die Sockelkante ins Diorama.'],
+      ['01', 'Vitrine', 'Ein stiller Ausstellungsraum, eine Vitrine mit Messingschild. Die Kamera fährt durch das Glas ins Diorama.'],
       ['02', 'Über den Dächern', 'Das Gespann zieht vor Polarlicht und Mond über das verschneite Dorf.'],
       ['03', 'Der Muffel', 'Der grüne Muffel kurbelt seine Schneeball-Flak herum und grinst.'],
       ['03b', 'Durchs Ringvisier', 'Das Gespann wandert ins Fadenkreuz.'],
@@ -141,7 +141,7 @@
       ['09', 'Zurück', 'Hinein in den Kamin, die Stiefel verschwinden nach oben.'],
       ['10', 'Pannenhilfe', 'Die gelbe Elfen-Pannenhilfe LOTSE 1 rückt an, die Elfen hämmern den Schlitten flott.'],
       ['11', 'Abflug', 'Das Gespann hebt am Mond vorbei ab.'],
-      ['11b', 'Karma', 'Ein Schneebrett findet den Muffel.'],
+      ['11b', 'Karma', 'Eine Schneelast löst sich von der Tanne und begräbt den Muffel.'],
       ['12', 'Vitrine', 'Alles steht wieder still. Jetzt bist du dran: Flak im Browser.'],
     ];
     document.getElementById('szenen').innerHTML = SZENEN.map(([nr, t, d], i) =>
