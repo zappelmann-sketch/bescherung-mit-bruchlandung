@@ -70,3 +70,75 @@ def ground_min(x, y, w, d, rot_deg):
     c, s = math.cos(math.radians(rot_deg)), math.sin(math.radians(rot_deg))
     pts = [(x + c * sx * w / 2 - s * sy * d / 2, y + s * sx * w / 2 + c * sy * d / 2) for sx in (-1, 0, 1) for sy in (-1, 0, 1)]
     return min(H(px, py) for px, py in pts)
+
+
+# ------------------------------------------------------------------ Flugschleife des Gespanns
+# Geschlossene Bahn gegen den Uhrzeigersinn, vollständig vor der Himmelskulisse. Film und Browser nutzen dieselbe Bahn:
+# Der Film fliegt den Abschnitt A -> H (Treffer), der Browser die ganze Runde.
+FLIGHT_LOOP = [(-13.0, 6.0, 12.5), (-11.0, 1.8, 12.7), (-7.0, -0.4, 12.9), (-4.0, -1.0, 13.0), (2.0, -2.2, 13.2),
+               (8.5, -1.8, 13.6), (12.3, 2.0, 14.2), (10.0, 7.5, 14.6), (4.0, 10.6, 14.4), (-3.0, 11.2, 13.8),
+               (-9.5, 10.0, 13.0)]
+FLIGHT_CHORD = 7.0          # Länge des Gespanns: Schlitten und Leittiere liegen beide auf der Bahn
+_loop_cache = {}
+
+
+def _loop_table(n=1200):
+    if "t" in _loop_cache:
+        return _loop_cache["t"]
+    P = [Vector(p) for p in FLIGHT_LOOP]
+    m = len(P)
+    pts = []
+    for i in range(n):
+        x = i / n * m
+        k = int(x)
+        t = x - k
+        p0, p1, p2, p3 = P[(k - 1) % m], P[k % m], P[(k + 1) % m], P[(k + 2) % m]
+        t2, t3 = t * t, t * t * t
+        pts.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+    cum = [0.0]
+    for i in range(n):
+        cum.append(cum[-1] + (pts[(i + 1) % n] - pts[i]).length)
+    _loop_cache["t"] = (pts, cum)
+    return pts, cum
+
+
+def loop_length():
+    return _loop_table()[1][-1]
+
+
+def loop_point(s):
+    """Punkt auf der Schleife, s = Bogenlänge in Metern (beliebig, wird umlaufend genommen)."""
+    pts, cum = _loop_table()
+    n = len(pts)
+    s = s % cum[-1]
+    lo, hi = 0, n
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if cum[mid] <= s:
+            lo = mid
+        else:
+            hi = mid
+    t = (s - cum[lo]) / max(1e-9, cum[lo + 1] - cum[lo])
+    return pts[lo].lerp(pts[(lo + 1) % n], t)
+
+
+def loop_pose(s):
+    """Ort und (Gier, Nick, Roll) in Grad. Ausrichtung entlang der Sehne, sanfte Schräglage in der Kurve."""
+    def yaw_at(q):
+        d = loop_point(q + FLIGHT_CHORD) - loop_point(q)
+        return math.atan2(-d.x, d.y), d
+    yaw, d = yaw_at(s)
+    y2, _ = yaw_at(s + 1.0)
+    y1, _ = yaw_at(s - 1.0)
+    dy = (y2 - y1 + math.pi) % (2 * math.pi) - math.pi
+    curv = dy / 2.0                                   # rad pro Meter, positiv = Linkskurve
+    roll = -10.0 * math.tanh(math.degrees(curv) * 1.05 / 10.0)
+    pitch = math.degrees(math.asin(max(-1.0, min(1.0, d.z / max(1e-6, d.length)))))
+    return loop_point(s), (math.degrees(yaw), pitch, roll)
+
+
+def loop_nearest(p):
+    pts, cum = _loop_table()
+    p = Vector(p)
+    i = min(range(len(pts)), key=lambda k: (pts[k] - p).length_squared)
+    return cum[i]

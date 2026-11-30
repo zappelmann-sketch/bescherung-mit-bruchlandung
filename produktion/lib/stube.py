@@ -210,6 +210,7 @@ def build(M, col):
                                      loc=(cxp + 0.07, -0.016, czp + 0.04), rot_euler=(math.pi / 2, math.radians(-12), 0), M=Fc))
     # Licht in der Stube
     W.add_light("Stube_Raumlicht", "POINT", Mw @ Vector((0.2, -0.4, zt - 0.35)), 110.0, (1.0, 0.66, 0.38), size=0.4, col=col)
+    bpy.data.lights["Stube_Raumlicht"].specular_factor = 0.0      # sonst spiegelt sich die Lampe als heller Kreis an der Decke
     W.add_light("Stube_Kaminfeuer", "POINT", Mw @ Vector((cx, yb - 0.55, zf + 0.35)), 30.0, (1.0, 0.42, 0.12), size=0.15, col=col)
     W.add_light("Stube_Baumlicht", "POINT", Mw @ Vector((tx + 0.3, ty - 0.4, zf + 1.3)), 18.0, (1.0, 0.75, 0.45), size=0.5, col=col)
     W.add_light("Stube_Kerzen", "POINT", Mw @ Vector((tx2 - 0.15, ty2 + 0.12, zf + 0.95)), 2.5, (1.0, 0.6, 0.25), size=0.03, col=col)

@@ -13,7 +13,6 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);           // Blender -> Three
 const DEG = Math.PI / 180;
 const MOON = { illum: 0.307, limbFromZenith: 144.3 };          // Abgabenacht 03.12.2026, 04:00 MEZ
-const RIDGE = B(4.3, -4.5, 7.22);                              // Landeplatz auf dem Stubendach
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('szene');
@@ -105,6 +104,7 @@ loader.load('modelle/diorama.glb', (gltf) => {
   setupMoon();
   setupSkyDome();
   setupSnow();
+  storyReady.then(bindStory).catch((err) => console.error('Geschichte konnte nicht geladen werden', err));
   $('laden').classList.add('weg');
   setTimeout(() => $('laden').remove(), 900);
 }, (ev) => {
@@ -149,16 +149,31 @@ function setupMoon() {
   mesh.renderOrder = 2;
 }
 
-// Rundum-Himmel für den Flak-Modus (gleiche Abbildung wie im Film)
+// Himmel: Sternenbild plus Polarlicht als eigene Ebene, die sich bewegt (gleiche Wellen wie im Film, siehe welt.py)
+const skyUniforms = { map: { value: null }, aur: { value: null }, t: { value: 0 } };
+const AURORA_GLSL = `uniform sampler2D map; uniform sampler2D aur; uniform float t;
+  float aw(float u, float a, float b, float c){ return sin(6.2831853 * (a * u + b * t) + c); }
+  vec3 himmel(float u, float v){
+    float u1 = u + 0.010 * aw(u, 3.0, 0.11, 0.0), v1 = v + 0.020 * aw(u, 2.2, 0.07, 0.0), m1 = 0.7 + 0.45 * aw(u, 5.0, -0.09, 0.0);
+    float u2 = u + 0.013 - 0.008 * aw(u, 4.3, -0.13, 0.0), v2 = v - 0.015 * aw(u, 1.7, -0.05, 0.0), m2 = 0.7 + 0.45 * aw(u, 3.1, 0.06, 2.0);
+    float sh = (0.88 + 0.2 * aw(u, 46.0, 0.55, 0.0)) * 0.55;
+    vec3 a = (texture2D(aur, vec2(u1, v1)).rgb * m1 + texture2D(aur, vec2(u2, v2)).rgb * m2) * sh;
+    return texture2D(map, vec2(u, v)).rgb + a;
+  }`;
 function setupSkyDome() {
-  const tex = new THREE.TextureLoader().load('textur/himmel.jpg');
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tl = new THREE.TextureLoader();
+  for (const [key, file] of [['map', 'textur/himmel.jpg'], ['aur', 'textur/polarlicht.jpg']]) {
+    const tex = tl.load(file);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    skyUniforms[key].value = tex;
+  }
+  // Rundum-Himmel für den Flak-Modus (gleiche Abbildung wie im Film)
   skyDome = new THREE.Mesh(new THREE.SphereGeometry(400, 64, 32), new THREE.ShaderMaterial({
-    uniforms: { map: { value: tex } },
+    uniforms: skyUniforms,
     side: THREE.BackSide,
     depthWrite: false,
     vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `uniform sampler2D map; varying vec3 vD;
+    fragmentShader: `${AURORA_GLSL} varying vec3 vD;
       void main(){
         vec3 d = normalize(vD);
         float phi = atan(d.x, -d.z);
@@ -166,13 +181,27 @@ function setupSkyDome() {
         float z = d.y;
         float v = clamp(z / sqrt(max(1.0 - z * z, 1e-4)), 0.0, 0.999);
         if (z < 0.0) v = 0.0;
-        gl_FragColor = vec4(texture2D(map, vec2(u, v)).rgb, 1.0);
+        gl_FragColor = vec4(himmel(u, v), 1.0);
         #include <colorspace_fragment>
       }`,
   }));
   skyDome.visible = false;
   skyDome.renderOrder = -1;
   scene.add(skyDome);
+  // Hufeisen-Kulisse der Vitrine
+  const bd = N['Himmelskulisse'];
+  const mesh = bd && (bd.isMesh ? bd : bd.children.find((c) => c.isMesh));
+  if (mesh) {
+    mesh.material = new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.DoubleSide,
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `${AURORA_GLSL} varying vec2 vUv;
+        void main(){ gl_FragColor = vec4(himmel(vUv.x, 1.0 - vUv.y), 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+  }
 }
 
 // ------------------------------------------------------------------ Schneefall im Schaukasten
@@ -201,17 +230,74 @@ function updateSnow(dt) {
   a.needsUpdate = true;
 }
 
-// ------------------------------------------------------------------ Gespann: Rundflug, Galopp, Absturz
-const flight = new THREE.CatmullRomCurve3([
-  B(-16, 6, 12.5), B(-8, 0.5, 13.5), B(0, -4.5, 12.5), B(10, -3, 13), B(15, 3, 13.8), B(10, 10, 14.5),
-  B(0, 11, 13.5), B(-10, 11, 13),
-], true, 'catmullrom', 0.5);
-const team = { t: 0, state: 'fliegt', timer: 0, from: new THREE.Vector3(), q0: new THREE.Quaternion() };
-const LOOP_SECONDS = 26;
-const tmpM = new THREE.Matrix4();
+// ------------------------------------------------------------------ Geschichte: abgetastete Bewegung aus Blender
+// modelle/story.bin enthält für jedes bewegte Objekt je Abtastbild Ort (3), Drehung (4) und Größe (3) in Three-Koordinaten.
+// Die Vitrine spielt die Geschichte in Dauerschleife. Das Gespann fliegt dazwischen eine Runde auf der Flugschleife,
+// die vollständig vor der Himmelskulisse liegt.
+let story = null;
+const storyReady = Promise.all([
+  fetch('modelle/story.json').then((r) => r.json()),
+  fetch('modelle/story.bin').then((r) => r.arrayBuffer()),
+]).then(([meta, buf]) => ({ meta, data: new Float32Array(buf) }));
 
+function bindStory(s) {
+  const tr = [], vs = [];
+  for (const t of s.meta.tracks) {
+    const node = N[t.name];
+    if (node) tr.push({ node, off: t.off, flak: /^Flak_(Oberlafette|Wiege)$/.test(t.name) });
+    else console.warn('Spur ohne Objekt:', t.name);
+  }
+  for (const v of s.meta.vis) if (N[v.name]) vs.push({ node: N[v.name], hidden: v.hidden });
+  story = { ...s.meta, data: s.data, tr, vs, teamNodes: s.meta.team.map((n) => N[n]).filter(Boolean) };
+  deerCount = Object.keys(N).filter((n) => /^Rentier_\d+$/.test(n)).length;
+}
+
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+function applyStory(f, skipFlak) {
+  const S = story, d = S.data;
+  const x = THREE.MathUtils.clamp((f - S.f0) / S.step, 0, S.n - 1);
+  const i = Math.min(Math.floor(x), S.n - 2), t = x - i;
+  for (const tr of S.tr) {
+    if (skipFlak && tr.flak) continue;
+    const a = tr.off + i * 10, b = a + 10, n = tr.node;
+    n.position.set(d[a] + (d[b] - d[a]) * t, d[a + 1] + (d[b + 1] - d[a + 1]) * t, d[a + 2] + (d[b + 2] - d[a + 2]) * t);
+    qa.fromArray(d, a + 3); qb.fromArray(d, b + 3);
+    n.quaternion.slerpQuaternions(qa, qb, t);
+    n.scale.set(d[a + 7] + (d[b + 7] - d[a + 7]) * t, d[a + 8] + (d[b + 8] - d[a + 8]) * t, d[a + 9] + (d[b + 9] - d[a + 9]) * t);
+  }
+  for (const v of S.vs) {
+    let h = false;
+    for (const r of v.hidden) if (f >= r[0] && f < r[1]) { h = true; break; }
+    v.node.visible = !h;
+  }
+}
+
+// Ort und Lage auf der Flugschleife, s = Bogenlänge in Metern
+function loopPose(s, pos, quat) {
+  const L = story.loop, d = L.data;
+  const x = ((((s % L.length) + L.length) % L.length) / L.length) * L.n;
+  const i = Math.floor(x) % L.n, j = (i + 1) % L.n, t = x - Math.floor(x);
+  pos.set(d[i * 7] + (d[j * 7] - d[i * 7]) * t, d[i * 7 + 1] + (d[j * 7 + 1] - d[i * 7 + 1]) * t, d[i * 7 + 2] + (d[j * 7 + 2] - d[i * 7 + 2]) * t);
+  qa.fromArray(d, i * 7 + 3); qb.fromArray(d, j * 7 + 3);
+  quat.slerpQuaternions(qa, qb, t);
+}
+
+// Setzt das Gespann auf eine eigene Lage und nimmt alles mit, was in der Geschichte lose mitfliegt (Weihnachtsmann, Sack)
+const mNow = new THREE.Matrix4(), mStory = new THREE.Matrix4(), mD = new THREE.Matrix4(), mT = new THREE.Matrix4();
+function applyTeamPose(pos, quat) {
+  const g = N['Gespann_Root'];
+  mStory.compose(g.position, g.quaternion, g.scale);
+  mNow.compose(pos, quat, g.scale);
+  mD.multiplyMatrices(mNow, mStory.invert());
+  for (const n of story.teamNodes) {
+    mT.compose(n.position, n.quaternion, n.scale).premultiply(mD);
+    mT.decompose(n.position, n.quaternion, n.scale);
+  }
+}
+
+let deerCount = 6;
 function gallop(phase, amp) {
-  for (let i = 1; i <= 4; i++) {
+  for (let i = 1; i <= deerCount; i++) {
     for (const key of ['VL', 'VR', 'HL', 'HR']) {
       const hip = N[`Rentier_${i}_${key}_Schulter`];
       const knee = N[`Rentier_${i}_${key}_Knie`];
@@ -219,65 +305,123 @@ function gallop(phase, amp) {
       const off = { VL: 0, VR: 0.12, HL: 0.5, HR: 0.62 }[key];
       const ph = (phase + off + i * 0.23) * Math.PI * 2;
       if (key[0] === 'V') {
-        hip.rotation.x = (35 + 45 * amp * Math.sin(ph)) * DEG;
-        knee.rotation.x = (-40 - 40 * amp * Math.max(0, Math.cos(ph))) * DEG;
+        hip.rotation.set((35 + 45 * amp * Math.sin(ph)) * DEG, 0, 0);
+        knee.rotation.set((-40 - 40 * amp * Math.max(0, Math.cos(ph))) * DEG, 0, 0);
       } else {
-        hip.rotation.x = (-30 + 40 * amp * Math.sin(ph)) * DEG;
-        knee.rotation.x = (30 + 35 * amp * Math.max(0, -Math.cos(ph))) * DEG;
+        hip.rotation.set((-30 + 40 * amp * Math.sin(ph)) * DEG, 0, 0);
+        knee.rotation.set((30 + 35 * amp * Math.max(0, -Math.cos(ph))) * DEG, 0, 0);
       }
     }
   }
 }
 
-function orientAlong(obj, pos, dir, bank = 0) {
-  tmpM.lookAt(pos, pos.clone().add(dir), new THREE.Vector3(0, 1, 0));
-  obj.quaternion.setFromRotationMatrix(tmpM);
-  obj.rotateZ(bank);
+const CHAPTERS = [
+  [121, 'Heiligabend. Das Gespann zieht seine Runde über dem Dorf.'],
+  [265, 'Der Muffel kurbelt seine Schneeball-Flak herum und nimmt Maß.'],
+  [421, 'Feuer!'],
+  [470, 'Treffer! Statt Flammen stiebt eine Wolke aus Schneeflocken.'],
+  [553, 'Bruchlandung auf dem Stubendach.'],
+  [612, 'Kopfüber durch den Schornstein …'],
+  [745, '… und trotzdem wird beschert.'],
+  [937, 'Durch den Kamin geht es wieder hinauf.'],
+  [1033, 'Die Elfen-Pannenhilfe rückt an und flickt den Schlitten.'],
+  [1225, 'Abflug!'],
+  [1321, 'Karma: Der Schnee vom Ast erwischt den Muffel.'],
+];
+let chapterShown = '';
+function showChapter(text) {
+  if (text === chapterShown) return;
+  chapterShown = text;
+  const el = $('kapitel');
+  if (!el) return;
+  el.classList.remove('sichtbar');
+  setTimeout(() => { el.textContent = text; if (text) el.classList.add('sichtbar'); }, 220);
 }
 
-function updateTeam(dt, time) {
-  const g = N['Gespann_Root'];
-  if (!g) return;
-  if (team.state === 'fliegt') {
-    team.t = (team.t + dt / LOOP_SECONDS) % 1;
-    const p = flight.getPointAt(team.t);
-    const d = flight.getTangentAt(team.t);
-    const d2 = flight.getTangentAt((team.t + 0.01) % 1);
-    const turn = d.clone().cross(d2).y;
-    g.position.copy(p);
-    orientAlong(g, p, d, -turn * 18);
-    gallop(time / 0.6, 1);
-  } else if (team.state === 'stürzt') {
-    team.timer += dt;
-    const k = Math.min(1, team.timer / 2.4);
-    const e = k * k * (3 - 2 * k);
-    const mid = team.from.clone().lerp(RIDGE, 0.5).add(new THREE.Vector3(0, 2.0, 0));
-    const p = new THREE.Vector3().copy(team.from).lerp(mid, e).lerp(mid.clone().lerp(RIDGE, e), e);
-    g.position.copy(p);
-    const spin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.sin(team.timer * 9) * 0.5 * (1 - k));
-    const qEnd = new THREE.Quaternion().setFromEuler(new THREE.Euler(-12 * DEG, -Math.PI / 2, 0, 'YXZ'));
-    g.quaternion.copy(team.q0).slerp(qEnd, e).multiply(spin);
-    gallop(time / 0.25, 1.4);
-    if (k >= 1) { team.state = 'dach'; team.timer = 0; burst(RIDGE.clone().add(new THREE.Vector3(0, 0.6, 0)), 260, 3.5, false); }
-  } else if (team.state === 'dach') {
-    team.timer += dt;
-    gallop(0, 0.15);
-    if (team.timer > 3.2) { team.state = 'startet'; team.timer = 0; team.from.copy(g.position); team.q0.copy(g.quaternion); }
-  } else if (team.state === 'startet') {
-    team.timer += dt;
-    const k = Math.min(1, team.timer / 3.0);
-    const target = flight.getPointAt(team.t);
-    const p = team.from.clone().lerp(target, k * k * (3 - 2 * k));
-    p.y += Math.sin(k * Math.PI) * 2.5;
-    g.position.copy(p);
-    const d = flight.getTangentAt(team.t);
-    const qT = new THREE.Quaternion();
-    tmpM.lookAt(target, target.clone().add(d), new THREE.Vector3(0, 1, 0));
-    qT.setFromRotationMatrix(tmpM);
-    g.quaternion.copy(team.q0).slerp(qT, k);
-    gallop(time / 0.6, 1);
-    if (k >= 1) team.state = 'fliegt';
+const team = { state: 'geschichte' };                         // für HUD und Tests
+const st = { phase: 'story', f: 121, s: 0, lapT: 0, reset: false, blend: null, trail: 0 };
+const LAP_SECONDS = 15, FREE_SPEED = 2.7, FREE_FRAME = 300;
+const tP = new THREE.Vector3(), tQ = new THREE.Quaternion(), tV = new THREE.Vector3();
+
+function worldPos(name, out) {
+  const n = N[name];
+  if (n) n.getWorldPosition(out);
+  return out;
+}
+
+function muffelPuff() {
+  burst(worldPos('Muffel_Hals', tV.set(0, 0, 0)).clone(), 220, 2.6, true);
+}
+
+function storyEvents(fa, fb) {
+  const m = story.marks;
+  const crossed = (x) => fa < x && fb >= x;
+  if (crossed(m.shot)) {
+    const cra = N['Flak_Wiege'];
+    if (cra) { cra.updateWorldMatrix(true, false); for (const mz of MUZZLES) burst(mz.clone().applyMatrix4(cra.matrixWorld), 40, 1.6, false); }
+    sound.pop();
   }
+  if (crossed(m.hit)) { burst(worldPos('Gespann_Root', tV).clone(), 700, 5.5, true); sound.puff(); }
+  if (crossed(m.crash)) { burst(worldPos('Gespann_Root', tV).clone().add(new THREE.Vector3(0, 0.3, 0)), 280, 3.5, false); sound.puff(); }
+  if (crossed(m.chimney) || crossed(m.hearth) || crossed(m.out)) burst(worldPos('Weihnachtsmann_Becken', tV).clone(), 90, 1.4, false, 0x1c1a18);
+  if (crossed(m.karma)) { burst(worldPos('Muffel_Hals', tV).clone().add(new THREE.Vector3(0, 0.3, 0)), 520, 3.2, true); sound.puff(); }
+  if (fb > m.hit + 4 && fb < m.crash) {
+    st.trail -= (fb - fa) / story.fps;
+    if (st.trail <= 0) { st.trail = 0.07; burst(worldPos('Gespann_Root', tV).clone(), 14, 0.9, true); }
+  }
+}
+
+function startStory(frame) {
+  st.phase = 'story';
+  st.f = frame;
+  st.blend = null;
+}
+
+function updateStory(dt, time) {
+  if (!story) return;
+  const L = story.loop;
+  if (st.phase === 'story') {
+    const fa = st.f;
+    st.f = Math.min(story.f1, st.f + dt * story.fps);
+    applyStory(st.f, mode === 'flak');
+    if (st.blend) {
+      // nach einem eigenen Treffer: vom Trefferort weich in die Absturzbahn der Geschichte übergehen
+      const b = st.blend, g = N['Gespann_Root'];
+      b.t += dt;
+      const k = Math.min(1, b.t / b.dur), e = k * k * (3 - 2 * k);
+      tP.copy(b.p).lerp(g.position, e);
+      tQ.copy(b.q).slerp(g.quaternion, e);
+      applyTeamPose(tP, tQ);
+      if (k >= 1) st.blend = null;
+    }
+    storyEvents(fa, st.f);
+    let text = '';
+    for (const [f, tx] of CHAPTERS) if (st.f >= f) text = tx;
+    showChapter(text);
+    if (st.f >= story.f1) {
+      if (mode === 'flak') { st.phase = 'frei'; st.s = L.sE; muffelPuff(); } else { st.phase = 'runde'; st.lapT = 0; st.reset = false; }
+    }
+  } else if (st.phase === 'runde') {
+    // Ehrenrunde: von der Abflugstelle hinten herum zurück zum Anfang, dabei stellt sich die Szene wieder auf
+    st.lapT += dt / LAP_SECONDS;
+    const k = Math.min(1, st.lapT), e = 0.3 * k + 0.7 * k * k * (3 - 2 * k);
+    if (k >= 0.5 && !st.reset) { st.reset = true; muffelPuff(); }
+    applyStory(st.reset ? story.f0 : story.f1, false);
+    loopPose(L.sE + (L.length - L.sE + L.sA) * e, tP, tQ);
+    applyTeamPose(tP, tQ);
+    gallop(time / 0.58, 1);
+    showChapter(st.reset ? 'Der Muffel schüttelt sich frei. Gleich geht alles von vorn los …' : 'Das Gespann dreht eine Ehrenrunde.');
+    if (k >= 1) startStory(story.f0);
+  } else {
+    // Flak-Modus: das Gespann kreist, bis es getroffen wird
+    st.s += dt * FREE_SPEED;
+    applyStory(FREE_FRAME, true);
+    loopPose(st.s, tP, tQ);
+    applyTeamPose(tP, tQ);
+    gallop(time / 0.58, 1);
+    showChapter('');
+  }
+  team.state = st.phase === 'frei' ? 'fliegt' : (st.phase === 'runde' ? 'runde' : 'geschichte');
 }
 
 // ------------------------------------------------------------------ Flak, Schneebälle, Treffer
@@ -352,14 +496,17 @@ function updateBalls(dt) {
 }
 
 function hit(at) {
+  if (!story) return;
   hits++;
   burst(at, 700, 5.5, true);
   sound.puff();
+  // Ab dem Treffer läuft die Geschichte weiter: Absturz, Kamin, Bescherung, Pannenhilfe, Karma
   const g = N['Gespann_Root'];
-  team.state = 'stürzt';
-  team.timer = 0;
-  team.from.copy(g.position);
-  team.q0.copy(g.quaternion);
+  const p = g.position.clone(), q = g.quaternion.clone();
+  startStory(story.marks.hit);
+  loopPose(story.loop.sH, tP, tQ);
+  st.blend = { p, q, t: 0, dur: THREE.MathUtils.clamp(p.distanceTo(tP) / 9, 1.2, 3.2) };
+  team.state = 'geschichte';
   toast(giftMode ? 'Volltreffer! Die Bescherung kommt diesmal von unten. 🎁' : 'Treffer! Schneeflocken statt Feuer, Bruchlandung auf dem Stubendach.');
   updateHud();
 }
@@ -373,7 +520,7 @@ function moonEgg() {
 
 // Schneeflocken-Explosionen als Punktwolken
 const bursts = [];
-function burst(at, n, speed, flakes) {
+function burst(at, n, speed, flakes, color = 0xf2f6ff) {
   const pos = new Float32Array(n * 3);
   const vel = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -383,7 +530,7 @@ function burst(at, n, speed, flakes) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const m = new THREE.PointsMaterial({ color: 0xf2f6ff, size: flakes ? 0.12 : 0.09, transparent: true, opacity: 1, depthWrite: false });
+  const m = new THREE.PointsMaterial({ color, size: flakes ? 0.12 : 0.09, transparent: true, opacity: 1, depthWrite: false });
   const pts = new THREE.Points(g, m);
   scene.add(pts);
   bursts.push({ pts, vel, age: 0, life: flakes ? 3.2 : 1.2 });
@@ -418,7 +565,7 @@ function setMode(m) {
   mode = m;
   document.body.dataset.modus = m;
   // Im Flak-Modus verschwinden Kulisse, Glashaube und Ausstellungsraum, dafür gibt es den Rundum-Himmel
-  for (const [n, o] of Object.entries(N)) if (/^(Himmelskulisse|Kulissenrahmen|Glashaube|Haubenprofile|Museum_)/.test(n)) o.visible = m !== 'flak';
+  for (const [n, o] of Object.entries(N)) if (/^(Himmelskulisse|Kulissenrahmen|Glashaube|Haubenprofile|Museum_|Stellungslaterne)/.test(n)) o.visible = m !== 'flak';
   if (skyDome) skyDome.visible = m === 'flak';
   const cra = N['Flak_Wiege'];
   if (m === 'flak' && cra) {
@@ -427,14 +574,24 @@ function setMode(m) {
     flakCam.rotation.set(0, 0, 0);
     controls.enabled = false;
     const tur = N['Flak_Oberlafette'];
-    aim.yaw = tur ? tur.rotation.y : 0;
-    aim.pitch = cra.rotation.x || 25 * DEG;
-    toast('Zielen mit Maus oder Finger, Feuer mit Klick, Leertaste oder dem roten Knopf.');
+    const eu = new THREE.Euler();
+    aim.yaw = tur ? eu.setFromQuaternion(tur.quaternion, 'YXZ').y : 0;
+    aim.pitch = THREE.MathUtils.clamp(eu.setFromQuaternion(cra.quaternion, 'YXZ').x || 25 * DEG, 5 * DEG, 80 * DEG);
+    if (story) { st.phase = 'frei'; st.blend = null; st.s = story.loop.sA - 16; }
+    toast('Zielen: Maus bewegen · Feuer: Klick oder Leertaste · Zurück zur Vitrine: Esc oder rechte Maustaste');
   } else {
     controls.enabled = true;
     if (document.pointerLockElement) document.exitPointerLock();
+    if (story) startStory(story.f0);
   }
 }
+// Wer die Maus mit Esc wieder freigibt, landet automatisch zurück in der Vitrine
+let hadLock = false;
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement) { hadLock = true; return; }
+  if (hadLock) { hadLock = false; if (mode === 'flak') setMode('vitrine'); }
+});
+canvas.addEventListener('contextmenu', (e) => { if (mode === 'flak') { e.preventDefault(); setMode('vitrine'); } });
 $('btn-flak').addEventListener('click', () => setMode('flak'));
 $('btn-vitrine').addEventListener('click', () => setMode('vitrine'));
 $('btn-feuer').addEventListener('click', (e) => { e.stopPropagation(); fire(); });
@@ -537,7 +694,8 @@ let renderPass = composer.passes[0];
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
-  updateTeam(dt, time);
+  updateStory(dt, time);
+  skyUniforms.t.value = time;
   updateBalls(dt);
   updateBursts(dt);
   updateSnow(dt);
@@ -560,6 +718,6 @@ loop();
 
 // Test-Zugang für automatisierte Browsertests, nur mit ?test in der URL
 if (new URLSearchParams(location.search).has('test')) {
-  window.__dio = { N, team, balls, aim, fire, snowballMesh, scene, THREE, get mode() { return mode; }, get hits() { return hits; },
+  window.__dio = { N, team, st, balls, aim, fire, snowballMesh, scene, THREE, camera, controls, get story() { return story; }, get mode() { return mode; }, get hits() { return hits; },
     get giftMode() { return giftMode; }, get moonFull() { return moonUniforms.full.value; } };
 }

@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Schlitten und vier Rentiere mit beweglichen Beinen. Alles hängt an 'Gespann_Root' (Fahrtrichtung +Y)."""
+"""Schlitten und sechs Rentiere mit beweglichen Beinen. Alles hängt an 'Gespann_Root' (Fahrtrichtung +Y)."""
 import bpy, bmesh, math, random
 from mathutils import Vector, Matrix, Quaternion
 from . import werkzeug as W
 
-REINDEER_POS = [Vector((-0.55, 3.1, 0.45)), Vector((0.55, 3.1, 0.45)), Vector((-0.55, 5.3, 0.65)), Vector((0.55, 5.3, 0.65))]
+REINDEER_POS = [Vector((-0.55, 3.0, 0.45)), Vector((0.55, 3.0, 0.45)), Vector((-0.55, 5.1, 0.6)), Vector((0.55, 5.1, 0.6)),
+                Vector((-0.55, 7.2, 0.75)), Vector((0.55, 7.2, 0.75))]
 SEAT_SANTA = Vector((0.0, -0.3, 0.55))       # Sitzpunkt (Becken) im Schlittenraum
 SACK_POS = Vector((0.0, -1.62, 0.95))
 LEG_JOINTS = {"VL": Vector((-0.16, 0.5, -0.12)), "VR": Vector((0.16, 0.5, -0.12)),
@@ -180,8 +181,9 @@ def build(M, col):
         collar = pos + Vector((0, 0.66, 0.1))
         for sx in (-0.08, 0.08):
             W.cyl(bm, Vector((sx * 3, 1.15, 0.72)), collar + Vector((sx, 0, 0)), 0.01, 0, seg=5)
-    W.cyl(bm, (-0.55, 3.75, 0.55), (-0.55, 5.3 + 0.2, 0.65), 0.012, 0, seg=5)
-    W.cyl(bm, (0.55, 3.75, 0.55), (0.55, 5.3 + 0.2, 0.65), 0.012, 0, seg=5)
+    for sx in (-0.55, 0.55):
+        W.cyl(bm, (sx, 3.65, 0.5), (sx, 5.3, 0.62), 0.012, 0, seg=5)
+        W.cyl(bm, (sx, 5.75, 0.65), (sx, 7.4, 0.77), 0.012, 0, seg=5)
     reins = W.mesh_obj("Zügel", bm, [M["leder"]], col)
     reins.parent = root
     return dict(root=root, sleigh=sleigh, deer=deer, reins=reins)

@@ -250,22 +250,50 @@ def build(ctx):
 
     # ---------------- Gespann-Bahn (Ort, Gier/Nick/Roll)
     ridge = Mst @ Vector((-2.2, 0.0, st["zr"] + 0.62))
+    # Flug A -> H auf der gemeinsamen Schleife (layout.FLIGHT_LOOP), danach Absturz, Dach, Abflug zurück auf die Schleife
+    S_A, S_H, S_E = 0.0, LY.loop_nearest((-4.0, -1.0, 13.0)), 27.0
+
+    def loop_M(s):
+        pos, ypr = LY.loop_pose(s)
+        return Matrix.Translation(pos) @ rotq(ypr).to_matrix().to_4x4()
+    pH, qH = loop_M(S_H).translation, loop_M(S_H).to_quaternion()
+    pE, qE = loop_M(S_E).translation, loop_M(S_E).to_quaternion()
+    # (Frame, Ort, Quaternion, weich?)
     T = [
-        (1, (-15, 5, 12.5), (-90, 0, 0)),
-        (120, (-15, 5, 12.5), (-90, 0, 0)),
-        (264, (-9.5, 1.8, 13.0), (-88, 3, -4)),
-        (420, (-6.2, 0.0, 13.2), (-92, 2, 3)),
-        (F_HIT, (-4.0, -1.0, 13.0), (-90, -13, 11)),
-        (552, (0.5, -3.0, 11.0), (-75, -22, 35)),
-        (585, (3.8, -4.2, 8.6), (-85, -20, -18)),
-        (F_CRASH, tuple(ridge), (-90, 3, 4)),
-        (F_TAKEOFF - 5, tuple(ridge), (-90, 3, 4)),
-        (1260, tuple(ridge + Vector((2.5, 1.0, 2.0))), (-75, 18, -6)),
-        (1320, (12.0, 4.0, 12.5), (-55, 8, -4)),
-        (1368, (12.0, 6.0, 14.0), (-50, 3, 0)),
-        (F_END, (12.0, 6.0, 14.0), (-50, 3, 0)),
+        (F_HIT, pH, qH, True),
+        (F_HIT + 8, pH + Vector((0.45, -0.1, -0.05)), qH @ rotq((0, -13, 11)), True),
+        (552, Vector((0.5, -3.0, 11.0)), rotq((-75, -22, 35)), True),
+        (585, Vector((3.8, -4.2, 8.6)), rotq((-85, -20, -18)), True),
+        (F_CRASH, ridge.copy(), rotq((-90, 3, 4)), True),
+        (F_TAKEOFF - 5, ridge.copy(), rotq((-90, 3, 4)), True),
+        (1264, ridge + Vector((3.0, 0.6, 2.4)), rotq((-74, 16, -5)), False),
+        (1316, Vector((8.0, -2.6, 12.0)), rotq((-48, 11, -8)), False),
+        (F_FREEZE - 1, pE, qE, False),
     ]
-    TM = team_matrix_fn(T)
+    fr = [k[0] for k in T]
+
+    def TM(f):
+        if f <= F_FLY:
+            return loop_M(S_A)
+        if f <= F_HIT:
+            return loop_M(S_A + (S_H - S_A) * (f - F_FLY) / (F_HIT - F_FLY))
+        if f >= fr[-1]:
+            return Matrix.Translation(pE) @ qE.to_matrix().to_4x4()
+        i = max(j for j in range(len(fr)) if fr[j] <= f)
+        t = (f - fr[i]) / (fr[i + 1] - fr[i])
+        p0, p1, p2, p3 = T[max(i - 1, 0)][1], T[i][1], T[i + 1][1], T[min(i + 2, len(T) - 1)][1]
+        if (p1 - p2).length < 1e-6:
+            pos = p1.copy()
+        else:
+            if (p0 - p1).length < 1e-6:
+                p0 = p1 - (p2 - p1) * 0.2
+            if (p3 - p2).length < 1e-6:
+                p3 = p2 + (p2 - p1) * 0.2
+            t2, t3 = t * t, t * t * t
+            pos = 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+        q = T[i][2].slerp(T[i + 1][2], smooth01(t) if T[i + 1][3] else t)
+        return Matrix.Translation(pos) @ q.to_matrix().to_4x4()
+    ctx["flug"] = dict(S_A=S_A, S_H=S_H, S_E=S_E)
     root = g["root"]
     prev = None
     for f in range(1, F_END + 1, 2):
@@ -421,7 +449,7 @@ def build(ctx):
         k = max(0.0, squeeze(f))
         Mw = santa_world(f)
         if k > 0:
-            Mw = Mw @ Matrix.Diagonal((1 - 0.2 * k, 1 - 0.2 * k, 1 + 0.06 * k, 1.0))
+            Mw = Mw @ Matrix.Diagonal((1 - 0.28 * k, 1 - 0.3 * k, 1 + 0.14 * k, 1.0))
         return Mw
     prev = None
     for f in range(1, F_END + 1):
@@ -575,7 +603,7 @@ def build(ctx):
         tow["beacon"].data.keyframe_insert("energy", frame=f)
     elves = [figs["elf1"], figs["elf2"]]
     plat = [Vector((-0.35, -0.9, 0.67)), Vector((0.35, -1.05, 0.67))]
-    roofspots = [ridge + Vector((-1.4, 0.15, -0.38)), ridge + Vector((1.1, -0.1, -0.38))]
+    roofspots = [ridge + Vector((-0.75, -0.8, -1.36)), ridge + Vector((2.1, -0.8, -1.36))]      # auf der vorderen Dachfläche, frei sichtbar
     for i, e in enumerate(elves):
         er = e["root"]
         er.parent = None

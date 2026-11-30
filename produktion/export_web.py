@@ -4,9 +4,12 @@
 Aufruf:
   "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b produktion/diorama.blend --python-exit-code 1 -P produktion/export_web.py
 """
-import bpy, os, math
+import bpy, os, sys, math, json, re
 import numpy as np
-from mathutils import Matrix
+from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lib import layout as LY
 
 ROOT = os.path.dirname(os.path.dirname(bpy.data.filepath))
 WEB = os.path.join(ROOT, "docs")
@@ -63,6 +66,12 @@ if sky:
     px = px.reshape(h, w, 4)[:, :, :3]
     small = px[::2, ::2]
     save_rgb("web_himmel", srgb(small * 1.0), os.path.join(TEXOUT, "himmel.jpg"), fmt="JPEG")
+aur = bpy.data.images.get("Polarlicht")
+if aur:
+    w, h = aur.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    aur.pixels.foreach_get(px)
+    save_rgb("web_polarlicht", srgb(px.reshape(h, w, 4)[:, :, :3]), os.path.join(TEXOUT, "polarlicht.jpg"), fmt="JPEG")
 
 # ---------------- Nadel-Textur mit Alpha (ersetzt den prozeduralen Nadelkamm des Films)
 NW, NH = 128, 64
@@ -80,37 +89,93 @@ nadel_img.filepath_raw = os.path.join(TEXOUT, "nadeln.png")
 nadel_img.file_format = "PNG"
 nadel_img.save()
 
-# ---------------- Aufräumen: Effekte, Kameras, Lichter, Hilfsobjekte
+# ---------------- Aufräumen: Partikel, Kameras, Lichter, Hilfsobjekte. Animierte Requisiten bleiben.
 for o in bpy.data.objects:
     for mdf in list(o.modifiers):
         if mdf.type == "PARTICLE_SYSTEM":
             o.modifiers.remove(mdf)
+KEEP_FX = ("Schneeball_", "Karma_Schnee", "Stellungslaterne")
 for cname in ("Effekte", "Partikelformen", "Kameras"):
     c = bpy.data.collections.get(cname)
     if c:
         for o in list(c.all_objects):
+            if cname == "Effekte" and o.type == "MESH" and o.name.startswith(KEEP_FX):
+                continue
             bpy.data.objects.remove(o, do_unlink=True)
 for o in list(bpy.data.objects):
-    if o.type in ("LIGHT", "CAMERA") or o.name.startswith(("Karma_", "Testkamera")):
+    if o.type in ("LIGHT", "CAMERA") or o.name.startswith("Testkamera"):
         bpy.data.objects.remove(o, do_unlink=True)
 
-# Animierte Teile im Zustand von Frame 1 einfrieren und sinnvoll verschachteln
-def reparent(ob, parent):
-    mw = ob.matrix_world.copy()
-    ob.animation_data_clear()
-    ob.parent = parent
-    ob.matrix_parent_inverse = Matrix.Identity(4)
-    ob.matrix_world = mw
+# ---------------- Geschichte: alle bewegten Objekte Bild für Bild abtasten (docs/modelle/story.bin + story.json)
+F0, F1, STEP = 121, 1368, 2
+NO_VIS = re.compile(r"^(Himmelskulisse|Kulissenrahmen|Glashaube|Haubenprofile|Museum_)")
 
 
-gespann = bpy.data.objects.get("Gespann_Root")
-schlitten = bpy.data.objects.get("Schlitten")
-tow = bpy.data.objects.get("Pannenhilfe")
-for name, par in (("Weihnachtsmann", gespann), ("Geschenkesack", schlitten), ("Sack_Pakete", schlitten),
-                  ("Elf_Hammer", tow), ("Elf_Schlüssel", tow)):
-    ob = bpy.data.objects.get(name)
-    if ob and par:
-        reparent(ob, par)
+def web_name(n):
+    return re.sub(r"[\[\]\.:/]", "", n.replace(" ", "_"))
+
+
+objs = [o for o in bpy.data.objects if o.users_collection]
+frames = list(range(F0, F1 + 1, STEP))
+if frames[-1] != F1:
+    frames.append(F1)
+samples = {o.name: [] for o in objs}
+hidden = {o.name: [] for o in objs}
+for f in frames:
+    sc.frame_set(f)
+    for o in objs:
+        m = o.matrix_local if o.parent else o.matrix_world
+        loc, q, scl = m.decompose()
+        samples[o.name].append((loc.x, loc.z, -loc.y, q.x, q.z, -q.y, q.w, scl.x, scl.z, scl.y))
+        hidden[o.name].append(bool(o.hide_render))
+tracks, chunks, vis = [], [], []
+off = 0
+for o in objs:
+    a = np.array(samples[o.name], dtype=np.float32)
+    # Quaternionen vorzeichenstetig machen
+    for i in range(1, len(a)):
+        if np.dot(a[i, 3:7], a[i - 1, 3:7]) < 0:
+            a[i, 3:7] *= -1
+    if np.abs(a - a[0]).max() > 1e-4:
+        tracks.append(dict(name=web_name(o.name), off=off))
+        chunks.append(a)
+        off += a.size
+    h = hidden[o.name]
+    if any(h) and not NO_VIS.match(o.name):
+        ranges, start = [], None
+        for i, v in enumerate(h):
+            if v and start is None:
+                start = frames[i]
+            if not v and start is not None:
+                ranges.append([start, frames[i]])
+                start = None
+        if start is not None:
+            ranges.append([start, F1 + 1])
+        vis.append(dict(name=web_name(o.name), hidden=ranges))
+np.concatenate([c.ravel() for c in chunks]).astype("<f4").tofile(os.path.join(WEB, "modelle", "story.bin"))
+
+
+def rotq(ypr):
+    yaw, pitch, roll = ypr
+    return (Matrix.Rotation(math.radians(yaw), 3, "Z") @ Matrix.Rotation(math.radians(pitch), 3, "X")
+            @ Matrix.Rotation(math.radians(roll), 3, "Y")).to_quaternion()
+
+
+LN = 360
+loop = []
+for i in range(LN):
+    pos, ypr = LY.loop_pose(LY.loop_length() * i / LN)
+    q = rotq(ypr)
+    loop += [round(v, 4) for v in (pos.x, pos.z, -pos.y, q.x, q.z, -q.y, q.w)]
+story = dict(fps=24, f0=F0, f1=F1, step=STEP, n=len(frames), tracks=tracks, vis=vis,
+             loop=dict(n=LN, length=round(LY.loop_length(), 3), data=loop, sA=0.0, sH=round(LY.loop_nearest((-4.0, -1.0, 13.0)), 3), sE=27.0),
+             team=[web_name(n) for n in ("Gespann_Root", "Weihnachtsmann", "Geschenkesack", "Sack_Pakete")],
+             marks=dict(shot=430, hit=470, crash=600, chimney=630, hearth=700, gifts=850, tow=1040, out=1150, takeoff=1225, karma=1337))
+json.dump(story, open(os.path.join(WEB, "modelle", "story.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+print("Geschichte:", len(tracks), "Spuren,", len(vis), "Sichtbarkeiten,", round(off * 4 / 1e6, 2), "MB")
+
+# Ausgangszustand = Beginn der Geschichte, danach Animation entfernen (der Browser setzt die Spuren selbst)
+sc.frame_set(F0)
 for ob in bpy.data.objects:
     if ob.animation_data:
         mb = ob.matrix_basis.copy()
@@ -122,9 +187,6 @@ for nt in [m.node_tree for m in bpy.data.materials if m.node_tree] + [w.node_tre
 for ob in bpy.data.objects:
     ob.hide_render = False
     ob.hide_viewport = False
-for o in list(bpy.data.objects):
-    if o.name.startswith("Himmelskulisse"):
-        pass
 
 # Wald-Instanzen unter ein Empty hängen (EXT_mesh_gpu_instancing)
 wald_root = bpy.data.objects.new("Wald_Instanzen", None)

@@ -193,7 +193,93 @@ def build_room(M, col):
     return objs
 
 
-def build_backdrop(M, col, sky_img):
+AURORA_WAVES = dict(
+    # (a, b, c): sin(2*pi*(a*u + b*t) + c), t in Sekunden. Dieselben Zahlen stehen in docs/js/diorama.js.
+    du1=(3.0, 0.11, 0.0, 0.010), dv1=(2.2, 0.07, 0.0, 0.020), m1=(5.0, -0.09, 0.0, 0.45),
+    du2=(4.3, -0.13, 0.0, -0.008), dv2=(1.7, -0.05, 0.0, -0.015), m2=(3.1, 0.06, 2.0, 0.45),
+    sh=(46.0, 0.55, 0.0, 0.2))
+
+
+def aurora_nodes(nt, uv_socket, img):
+    """Zwei gegeneinander wandernde Polarlicht-Ebenen mit wechselnder Helligkeit. Liefert einen Farb-Socket."""
+    L = nt.links
+    tv = nt.nodes.new("ShaderNodeValue")
+    tv.name = tv.label = "AURORA_t"
+    try:
+        fc = nt.driver_add('nodes["AURORA_t"].outputs[0].default_value')
+        fc.driver.expression = "frame/24"
+    except Exception as ex:
+        print("Polarlicht-Treiber:", ex)
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    L.new(uv_socket, sep.inputs[0])
+    u, v = sep.outputs["X"], sep.outputs["Y"]
+
+    def mth(op, a, b=None, c=None):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        for i, x in enumerate((a, b, c)):
+            if x is None:
+                continue
+            if isinstance(x, (int, float)):
+                n.inputs[i].default_value = x
+            else:
+                L.new(x, n.inputs[i])
+        return n.outputs[0]
+
+    def wave(key, base):
+        a, b, c, amp = AURORA_WAVES[key]
+        ph = mth("ADD", mth("MULTIPLY", u, 2 * math.pi * a), mth("MULTIPLY_ADD", tv.outputs[0], 2 * math.pi * b, c))
+        return mth("MULTIPLY_ADD", mth("SINE", ph), amp, base)
+
+    def layer(ku, kv, km, shift):
+        cb = nt.nodes.new("ShaderNodeCombineXYZ")
+        L.new(mth("ADD", u, wave(ku, shift)), cb.inputs["X"])
+        L.new(mth("ADD", v, wave(kv, 0.0)), cb.inputs["Y"])
+        tx = nt.nodes.new("ShaderNodeTexImage")
+        tx.image = img
+        tx.extension = "EXTEND"
+        L.new(cb.outputs[0], tx.inputs["Vector"])
+        mx = nt.nodes.new("ShaderNodeMix")
+        mx.data_type = "RGBA"
+        mx.blend_type = "MULTIPLY"
+        mx.inputs["Factor"].default_value = 1.0
+        L.new(tx.outputs["Color"], mx.inputs["A"])
+        cc = nt.nodes.new("ShaderNodeCombineColor")
+        m = wave(km, 0.7)
+        for i in range(3):
+            L.new(m, cc.inputs[i])
+        L.new(cc.outputs[0], mx.inputs["B"])
+        return mx.outputs["Result"]
+    add = nt.nodes.new("ShaderNodeMix")
+    add.data_type = "RGBA"
+    add.blend_type = "ADD"
+    add.inputs["Factor"].default_value = 1.0
+    L.new(layer("du1", "dv1", "m1", 0.0), add.inputs["A"])
+    L.new(layer("du2", "dv2", "m2", 0.013), add.inputs["B"])
+    sh = nt.nodes.new("ShaderNodeMix")
+    sh.data_type = "RGBA"
+    sh.blend_type = "MULTIPLY"
+    sh.inputs["Factor"].default_value = 1.0
+    L.new(add.outputs["Result"], sh.inputs["A"])
+    cc = nt.nodes.new("ShaderNodeCombineColor")
+    s = mth("MULTIPLY", wave("sh", 0.88), 0.55)
+    for i in range(3):
+        L.new(s, cc.inputs[i])
+    L.new(cc.outputs[0], sh.inputs["B"])
+    return sh.outputs["Result"]
+
+
+def add_color(nt, a, b):
+    n = nt.nodes.new("ShaderNodeMix")
+    n.data_type = "RGBA"
+    n.blend_type = "ADD"
+    n.inputs["Factor"].default_value = 1.0
+    nt.links.new(a, n.inputs["A"])
+    nt.links.new(b, n.inputs["B"])
+    return n.outputs["Result"]
+
+
+def build_backdrop(M, col, sky_img, aurora_img):
     n = 240
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new("UVMap")
@@ -220,7 +306,7 @@ def build_backdrop(M, col, sky_img):
     tex.image = sky_img
     tc = nt.nodes.new("ShaderNodeTexCoord")
     nt.links.new(tc.outputs["UV"], tex.inputs["Vector"])
-    nt.links.new(tex.outputs["Color"], em.inputs["Color"])
+    nt.links.new(add_color(nt, tex.outputs["Color"], aurora_nodes(nt, tc.outputs["UV"], aurora_img)), em.inputs["Color"])
     nt.links.new(em.outputs[0], out.inputs["Surface"])
     sky = W.mesh_obj("Himmelskulisse", bm, [m], col)
     # Holzrahmen außen
@@ -244,10 +330,13 @@ def build_backdrop(M, col, sky_img):
 
 
 def make_sky(path):
-    if os.path.exists(path):
+    apath = os.path.join(os.path.dirname(path), "polarlicht_v1.exr")
+    if os.path.exists(path) and os.path.exists(apath):
         im = bpy.data.images.load(path, check_existing=True)
         im.name = "Himmel"
-        return im
+        au = bpy.data.images.load(apath, check_existing=True)
+        au.name = "Polarlicht"
+        return im, au
     W_, Hh = 6144, 1536
     rs = np.random.RandomState(7)
     u = (np.arange(W_) + 0.5) / W_
@@ -286,6 +375,7 @@ def make_sky(path):
         for i in range(k):
             s += np.sin(x * base * (1.9 ** i) * 2 * np.pi + rng.rand() * 6.283) / (1.6 ** i)
         return s
+    aur = np.zeros_like(img)
     for hb0, amp, strength in ((0.47, 0.05, 0.12), (0.56, 0.04, 0.05)):
         hb = hb0 + amp * wav(u * 1.4, 4)
         rays = np.clip(0.55 + 0.4 * wav(u * 19, 6), 0.05, 1.6)
@@ -294,7 +384,7 @@ def make_sky(path):
         green = np.where(D >= 0, np.exp(-D / 0.075), np.exp(np.minimum(D, 0) / 0.01))
         upper = np.where(D >= 0, np.exp(-np.maximum(D, 0) / 0.2) * (1 - np.exp(-np.maximum(D, 0) / 0.05)), 0)
         A = green[..., None] * np.array([0.1, 1.0, 0.42]) + upper[..., None] * np.array([0.5, 0.15, 0.62]) * 0.4
-        img += A * (mask * rays)[None, :, None] * strength
+        aur += A * (mask * rays)[None, :, None] * strength
     um = (math.radians(LY.MOON_PHI) - LY.PHI0) / (LY.PHI1 - LY.PHI0)
     vm = LY.MOON_Z / LY.H_BD
     r = np.sqrt(((U - um) * W_) ** 2 + ((V - vm) * Hh) ** 2) / Hh
@@ -306,7 +396,14 @@ def make_sky(path):
     im.filepath_raw = path
     im.file_format = "OPEN_EXR"
     im.save()
-    return im
+    small = aur[::2, ::3]
+    ah, aw, _ = small.shape
+    au = bpy.data.images.new("Polarlicht", aw, ah, alpha=False, float_buffer=True)
+    au.pixels.foreach_set(np.concatenate([small, np.ones((ah, aw, 1))], axis=2).astype(np.float32).ravel())
+    au.filepath_raw = apath
+    au.file_format = "OPEN_EXR"
+    au.save()
+    return im, au
 
 
 def build_moon(M, col, cam_loc):
@@ -327,7 +424,7 @@ def build_moon(M, col, cam_loc):
     return ob
 
 
-def build_world(scene, sky_img):
+def build_world(scene, sky_img, aurora_img):
     world = bpy.data.worlds.new("Museum")
     scene.world = world
     try:
@@ -381,7 +478,7 @@ def build_world(scene, sky_img):
     mix = node("ShaderNodeMix", "SKY_mix", data_type="RGBA")
     mix.inputs["A"].default_value = (0.0035, 0.0035, 0.0045, 1)
     L.new(fac, mix.inputs["Factor"])
-    L.new(img.outputs["Color"], mix.inputs["B"])
+    L.new(add_color(nt, img.outputs["Color"], aurora_nodes(nt, comb.outputs[0], aurora_img)), mix.inputs["B"])
     L.new(mix.outputs["Result"], bg.inputs["Color"])
     return world
 
@@ -434,10 +531,10 @@ def build(scene, M, root, cam_loc=(0.0, -47.0, 16.5)):
     col = W.collection("Welt")
     ter = build_terrain(M, col)
     case = build_showcase(M, col)
-    sky_img = make_sky(os.path.join(root, "konzept", "tex", "himmel_v2.exr"))
-    sky, frame = build_backdrop(M, col, sky_img)
+    sky_img, aurora_img = make_sky(os.path.join(root, "konzept", "tex", "himmel_v3.exr"))
+    sky, frame = build_backdrop(M, col, sky_img, aurora_img)
     moon = build_moon(M, col, cam_loc)
-    build_world(scene, sky_img)
+    build_world(scene, sky_img, aurora_img)
     room = build_room(M, col)
     moon_l, fill, mus = build_lights(col, case + [frame], room)
     glass = [o for o in case if o.name in ("Glashaube", "Haubenprofile")]

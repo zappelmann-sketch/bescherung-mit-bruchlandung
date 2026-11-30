@@ -21,6 +21,14 @@ def _bm_obj(col, parent, name, build_fn, mats, smooth=60, bevel=0.0):
     return _part(col, parent, name, ob)
 
 
+def _girth(ob, z, band=0.035):
+    """Tatsächlicher Umfang eines Metaball-Meshes in Höhe z: (halbe Breite, vorderstes y, hinterstes y)."""
+    vs = [v.co for v in ob.data.vertices if abs(v.co.z - z) < band]
+    if not vs:
+        return 0.3, -0.3, 0.3
+    return max(abs(v.x) for v in vs), min(v.y for v in vs), max(v.y for v in vs)
+
+
 def add_fur(ob, length=0.06, count=1500, children=8, droop=0.02, clump=0.35, seed=1, radius=0.006):
     """Echtes Zottelfell als Haar-Partikel (Strähnen hängen leicht nach unten)."""
     ob.modifiers.new("Fell", "PARTICLE_SYSTEM")
@@ -76,21 +84,25 @@ def santa(M, col, name="Weihnachtsmann"):
     root = W.joint(name, col, None, (0, 0, 0), size=0.3)
     hips = W.joint(f"{name}_Becken", col, root, (0, 0, 0.85), size=0.12)
     torso = MB(f"{name}_Rumpf", [
-        E((0, 0.03, 0.2), 0.34, (1.0, 0.95, 1.1)), B((0, 0, 0.5), 0.28), C((-0.22, 0, 0.64), (0.22, 0, 0.64), 0.13),
-        E((0, 0.02, -0.02), 0.33, (1.05, 1.0, 0.7)),
+        B((0, -0.02, 0.14), 0.7), B((0, 0, 0.46), 0.52), C((-0.27, 0, 0.62), (0.27, 0, 0.62), 0.27),
+        E((0, 0.0, -0.08), 0.6, (1.0, 1.0, 0.7)),
     ], col, [M["samt_rot"]], resolution=0.025)
     _part(col, hips, f"{name}_Rumpf", torso)
 
     def trims(bm):
-        W.torus(bm, (0, 0.02, -0.12), 0.35, 0.065, 0, seg=32, seg2=10)
-        W.torus(bm, (0, 0.03, 0.14), 0.355, 0.035, 1, seg=32, seg2=8)
-        W.box(bm, (0, -0.36, 0.14), (0.15, 0.04, 0.11), 2)
-        W.box(bm, (0, -0.37, 0.14), (0.09, 0.03, 0.06), 1)
+        rx, y0, y1 = _girth(torso, -0.22)
+        W.torus(bm, (0, (y0 + y1) / 2, -0.22), max(rx, (y1 - y0) / 2) + 0.01, 0.075, 0, seg=32, seg2=10)
+        rx, y0, y1 = _girth(torso, 0.1)
+        W.torus(bm, (0, (y0 + y1) / 2, 0.1), max(rx, (y1 - y0) / 2) + 0.005, 0.042, 1, seg=36, seg2=8)
+        W.box(bm, (0, y0 - 0.03, 0.1), (0.19, 0.045, 0.14), 2)
+        W.box(bm, (0, y0 - 0.04, 0.1), (0.115, 0.03, 0.075), 1)
     _bm_obj(col, hips, f"{name}_Saum", trims, [M["fell_weiss"], M["leder_schwarz"], M["gold"]])
-    strip = MB(f"{name}_Fellleiste", [C((0, -0.335, -0.08), (0, -0.345, 0.12), 0.05), C((0, -0.345, 0.12), (0, -0.33, 0.34), 0.05),
-                                       C((0, -0.33, 0.34), (0, -0.27, 0.6), 0.045)], col, [M["fell_weiss"]], resolution=0.015)
+    fy = [_girth(torso, z)[1] + 0.02 for z in (-0.18, 0.1, 0.36, 0.62)]
+    strip = MB(f"{name}_Fellleiste", [C((0, fy[0], -0.18), (0, fy[1], 0.1), 0.085), C((0, fy[1], 0.1), (0, fy[2], 0.36), 0.085),
+                                       C((0, fy[2], 0.36), (0, fy[3], 0.62), 0.08)], col, [M["fell_weiss"]], resolution=0.015)
     _part(col, hips, f"{name}_Fellleiste", strip)
-    neck = W.joint(f"{name}_Hals", col, hips, (0, 0, 0.75), size=0.08)
+    neck = W.joint(f"{name}_Hals", col, hips, (0, 0, 0.7), size=0.08)
+    neck.scale = (1.7, 1.7, 1.7)
     head = MB(f"{name}_Kopf", [E((0, 0, 0.18), 0.16, (0.95, 0.95, 1.1)), B((0, -0.155, 0.17), 0.045),
                                B((-0.07, -0.13, 0.13), 0.05), B((0.07, -0.13, 0.13), 0.05)], col, [M["haut"]], resolution=0.015)
     _part(col, neck, f"{name}_Kopf", head)
@@ -121,21 +133,21 @@ def santa(M, col, name="Weihnachtsmann"):
     _part(col, neck, f"{name}_Mütze", cap)
 
     def mitten(bm):
-        W.sphere(bm, (0, -0.01, -0.07), (0.065, 0.055, 0.08), 0, seg=14, rings=8)
-        W.sphere(bm, (0, -0.06, -0.04), (0.025, 0.025, 0.04), 0, seg=10, rings=6)
-        W.torus(bm, (0, 0, 0.0), 0.075, 0.03, 1, seg=20, seg2=6)
+        W.sphere(bm, (0, -0.01, -0.09), (0.1, 0.085, 0.115), 0, seg=14, rings=8)
+        W.sphere(bm, (0, -0.09, -0.05), (0.04, 0.04, 0.06), 0, seg=10, rings=6)
+        W.torus(bm, (0, 0, 0.0), 0.115, 0.045, 1, seg=20, seg2=6)
 
     def boot(bm):
-        W.sphere(bm, (0, -0.07, -0.06), (0.095, 0.17, 0.08), 0, seg=16, rings=8)
-        W.cyl(bm, (0, 0, -0.08), (0, 0, 0.16), 0.1, 0, seg=16)
-        W.torus(bm, (0, 0, 0.16), 0.1, 0.03, 0, seg=20, seg2=6)
+        W.sphere(bm, (0, -0.09, -0.06), (0.14, 0.23, 0.1), 0, seg=16, rings=8)
+        W.cyl(bm, (0, 0, -0.08), (0, 0, 0.2), 0.15, 0, seg=16)
+        W.torus(bm, (0, 0, 0.2), 0.15, 0.045, 1, seg=20, seg2=6)
     arms = {}
     legs = {}
     for side, s in (("L", -1), ("R", 1)):
-        arms[side] = limb(col, hips, f"{name}_Arm", side, (s * 0.3, 0, 0.62), Vector((s * 0.05, 0, -0.29)), Vector((s * 0.02, -0.05, -0.25)),
-                          0.105, 0.092, M["samt_rot"], M["samt_rot"], mitten, [M["leder_schwarz"], M["fell_weiss"]])
-        legs[side] = limb(col, hips, f"{name}_Bein", side, (s * 0.13, 0, -0.05), Vector((0, 0, -0.36)), Vector((0, 0, -0.32)),
-                          0.115, 0.095, M["samt_rot"], M["samt_rot"], boot, [M["leder_schwarz"]])
+        arms[side] = limb(col, hips, f"{name}_Arm", side, (s * 0.43, 0, 0.58), Vector((s * 0.05, 0, -0.29)), Vector((s * 0.02, -0.05, -0.25)),
+                          0.23, 0.2, M["samt_rot"], M["samt_rot"], mitten, [M["leder_schwarz"], M["fell_weiss"]])
+        legs[side] = limb(col, hips, f"{name}_Bein", side, (s * 0.2, 0, -0.12), Vector((0, 0, -0.33)), Vector((0, 0, -0.28)),
+                          0.29, 0.24, M["samt_rot"], M["samt_rot"], boot, [M["leder_schwarz"], M["fell_weiss"]])
     return dict(root=root, hips=hips, neck=neck, arms=arms, legs=legs)
 
 
@@ -234,18 +246,20 @@ def muffel(M, col, name="Muffel"):
 def elf(M, col, name, cap_mat="papier_rot", tool="Hammer"):
     root = W.joint(name, col, None, (0, 0, 0), size=0.2)
     hips = W.joint(f"{name}_Becken", col, root, (0, 0, 0.45), size=0.08)
-    body = MB(f"{name}_Rumpf", [E((0, 0, 0.12), 0.17, (1.0, 0.85, 1.25)), C((-0.12, 0, 0.3), (0.12, 0, 0.3), 0.06)], col,
+    body = MB(f"{name}_Rumpf", [B((0, 0, 0.1), 0.34), B((0, 0, 0.24), 0.26), C((-0.13, 0, 0.3), (0.13, 0, 0.3), 0.14)], col,
               [M["elf_gruen"]], resolution=0.015)
     _part(col, hips, f"{name}_Rumpf", body)
-    vest = MB(f"{name}_Weste", [E((0, 0, 0.17), 0.18, (1.02, 0.9, 1.0)), E((0, 0, 0.06), 0.17, (1.04, 0.92, 0.6))], col,
+    vest = MB(f"{name}_Weste", [B((0, 0, 0.1), 0.365), B((0, 0, 0.22), 0.28)], col,
               [M["warnweste"]], resolution=0.014)
     _part(col, hips, f"{name}_Weste", vest)
 
     def stripes(bm):
-        for z in (0.06, 0.2):
-            W.torus(bm, (0, 0, z), 0.178, 0.012, 0, seg=28, seg2=5)
+        for z in (0.04, 0.2):
+            rx, y0, y1 = _girth(vest, z, 0.025)
+            W.torus(bm, (0, 0, z), max(rx, (y1 - y0) / 2) + 0.002, 0.016, 0, seg=28, seg2=5)
     _bm_obj(col, hips, f"{name}_Reflex", stripes, [M["reflex"]])
     neck = W.joint(f"{name}_Hals", col, hips, (0, 0, 0.36), size=0.05)
+    neck.scale = (1.45, 1.45, 1.45)
     head = MB(f"{name}_Kopf", [E((0, 0, 0.12), 0.12, (1.0, 0.95, 1.05)), B((0, -0.11, 0.1), 0.028),
                                C((-0.11, 0.0, 0.13), (-0.2, 0.03, 0.2), 0.022), C((0.11, 0.0, 0.13), (0.2, 0.03, 0.2), 0.022)],
               col, [M["haut"]], resolution=0.011)
@@ -260,7 +274,7 @@ def elf(M, col, name, cap_mat="papier_rot", tool="Hammer"):
     _bm_obj(col, neck, f"{name}_Mütze", face, [M["auge"], M[cap_mat], M["fell_weiss"], M["glocke"]])
 
     def hand_tool(bm):
-        W.sphere(bm, (0, 0, -0.03), 0.035, 0, seg=10, rings=6)
+        W.sphere(bm, (0, 0, -0.04), 0.06, 0, seg=10, rings=6)
         if tool == "Hammer":
             W.cyl(bm, (0, 0, -0.03), (0, -0.25, -0.05), 0.012, 1, seg=6)
             W.box(bm, (0, -0.27, -0.05), (0.03, 0.05, 0.11), 2)
@@ -269,16 +283,16 @@ def elf(M, col, name, cap_mat="papier_rot", tool="Hammer"):
             W.torus(bm, (0, -0.22, -0.04), 0.025, 0.008, 2, seg=12, seg2=4)
 
     def boot(bm):
-        W.sphere(bm, (0, -0.05, -0.02), (0.05, 0.09, 0.04), 0, seg=12, rings=6)
-        W.cone(bm, (0, -0.15, 0.0), 0.02, 0.0, 0.06, 0, R=W.rot(x=-60), seg=8)
+        W.sphere(bm, (0, -0.07, -0.02), (0.085, 0.14, 0.06), 0, seg=12, rings=6)
+        W.cone(bm, (0, -0.22, 0.0), 0.035, 0.0, 0.09, 0, R=W.rot(x=-60), seg=8)
     arms, legs = {}, {}
     for side, s in (("L", -1), ("R", 1)):
-        arms[side] = limb(col, hips, f"{name}_Arm", side, (s * 0.15, 0, 0.29), Vector((s * 0.03, 0, -0.17)), Vector((0, -0.03, -0.15)),
-                          0.058, 0.05, M["elf_gruen"], M["elf_gruen"],
-                          hand_tool if side == "R" else (lambda bm: W.sphere(bm, (0, 0, -0.03), 0.035, 0, seg=10, rings=6)),
+        arms[side] = limb(col, hips, f"{name}_Arm", side, (s * 0.22, 0, 0.28), Vector((s * 0.03, 0, -0.17)), Vector((0, -0.03, -0.15)),
+                          0.125, 0.11, M["elf_gruen"], M["elf_gruen"],
+                          hand_tool if side == "R" else (lambda bm: W.sphere(bm, (0, 0, -0.04), 0.06, 0, seg=10, rings=6)),
                           [M["haut"], M["holz_hell"], M["stahl"]] if side == "R" else [M["haut"]], res=0.012)
-        legs[side] = limb(col, hips, f"{name}_Bein", side, (s * 0.08, 0, -0.02), Vector((0, 0, -0.2)), Vector((0, 0, -0.2)),
-                          0.075, 0.068, M["elf_gruen"], M["leder"], boot, [M["leder_schwarz"]], res=0.012)
+        legs[side] = limb(col, hips, f"{name}_Bein", side, (s * 0.1, 0, -0.05), Vector((0, 0, -0.19)), Vector((0, 0, -0.19)),
+                          0.16, 0.14, M["elf_gruen"], M["leder"], boot, [M["leder_schwarz"]], res=0.012)
     return dict(root=root, hips=hips, neck=neck, arms=arms, legs=legs)
 
 
