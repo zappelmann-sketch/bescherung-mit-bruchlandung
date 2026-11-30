@@ -101,3 +101,7 @@ Dazu vier Screenshots der Browserversion (zweimal von oben, zweimal von vorn).
 ## 20. Geräusche ohne offene Seite – Mo 30.11.2026
 
 > Kannst du mal bitte prüfen, ob hier noch irgendwas von der Webseite im Hintergrund auf dem Rechner läuft, irgendwelche nicht beendete Tasks dazu. Weil ich höre die ganze Zeit die Sounds von dem Diorama obwohl in den Browsern die Webseite nicht mehr geöffnet ist. Und auch sonst kein Video abgespielt wird.
+
+## 21. Freigabe zur Veröffentlichung – Mo 30.11.2026
+
+> Okay, du kannst das Repo jetzt öffentlich stellen. Und mir den entsprechenden Link hier zur Verfügung stellen. Und dann bitte ich dich, mir hier ein Discord-Abgabe-Post Beitrag jetzt dafür zu verfassen. Und hier zur Verfügung zu stellen, damit ich das im Discord online stellen kann mit dem entsprechenden Video zusammen. und natürlich dem GitHub Pages Link. Den Screenshot hatte ich dir gestern schon in einem Ordner unter KI-Nachweis abgelegt gehabt.
