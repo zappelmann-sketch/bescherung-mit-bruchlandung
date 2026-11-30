@@ -86,7 +86,7 @@ def add_snow_dust(m, amount=0.6, threshold=0.55, scale=6.0):
 
 
 def snow(name="Schnee", sparkle=True, emit=0.0):
-    m = W.pbr(name, "snow_02", "2k", tint=(0.95, 0.97, 1.0), tint_gain=1.3, scale=0.5, nrm=0.35, sss=0.35, coords="UV", desat=0.6)
+    m = W.pbr(name, "snow_02", "2k", tint=(0.95, 0.97, 1.0), tint_gain=1.3, scale=0.5, nrm=0.1, sss=0.35, coords="UV", desat=0.6)
     p = _p(m)
     W.setin(p, "Subsurface Radius", (0.9, 0.95, 1.2))
     W.setin(p, "Subsurface Scale", 0.08)
@@ -108,10 +108,13 @@ def snow(name="Schnee", sparkle=True, emit=0.0):
     if p.inputs["Base Color"].is_linked:
         src = p.inputs["Base Color"].links[0].from_socket
         mx = _node(nt, "ShaderNodeMix", data_type="RGBA")
-        mx.inputs["Factor"].default_value = 0.6
+        mx.inputs["Factor"].default_value = 0.93
         nt.links.new(src, mx.inputs["A"])
         mx.inputs["B"].default_value = (0.9, 0.93, 0.98, 1)
         nt.links.new(mx.outputs["Result"], p.inputs["Base Color"])
+    # weiche Verwehungen und feine Körnung statt der gestreckten Fototextur
+    W.node_chain_noise_bump(m, scale=0.9, strength=0.22, detail=3.0)
+    W.node_chain_noise_bump(m, scale=9.0, strength=0.1, detail=6.0)
     if emit:
         W.setin(p, ["Emission Color", "Emission"], (0.8, 0.87, 1.0, 1))
         W.setin(p, "Emission Strength", emit)
